@@ -55,6 +55,14 @@
         <tbody></tbody>
       </table>
       <p id="usage-message" class="hint"></p>
+      <div id="usage-charts" class="usage-charts" hidden>
+        <ul id="usage-legend" class="chart-legend" aria-label="コンテナ"></ul>
+        <h3>CPU(100% が 1 コア分)</h3>
+        <div id="usage-cpu-chart" class="chart-box"></div>
+        <h3>メモリ</h3>
+        <div id="usage-memory-chart" class="chart-box"></div>
+        <p class="hint">この画面を開いている間の、直近 30 分の推移です(10 秒ごと)。8 個目以降のコンテナは「その他」にまとめます。</p>
+      </div>
       <p class="controls"><button id="usage-refresh" type="button">更新</button></p>
 
       <h2>イメージの脆弱性スキャン</h2>

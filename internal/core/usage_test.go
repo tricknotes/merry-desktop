@@ -12,7 +12,7 @@ import (
 const usageOutput = "8000000000\n" + usageSeparator + "\n" +
 	"aaaaaaaaaaaa\tshop\nbbbbbbbbbbbb\tshop\ncccccccccccc\t\ndddddddddddd\tblog\n" +
 	usageSeparator + "\n" +
-	"aaaaaaaaaaaa\t12.50%\t1.5GiB / 7.45GiB\n" +
+	"aaaaaaaaaaaa\t12.50%\t1.5GiB / 7.45GiB\tshop-web-1\n" +
 	"bbbbbbbbbbbb\t0.50%\t512MiB / 7.45GiB\n" +
 	"cccccccccccc\t1.00%\t10MiB / 7.45GiB\n" +
 	"dddddddddddd\t0.00%\t300kB / 7.45GiB\n" +
@@ -32,6 +32,15 @@ func TestParseUsage(t *testing.T) {
 	}
 	if u.Projects[1].Project != "" || u.Projects[2].Project != "blog" || u.Projects[2].MemoryBytes != 300000 {
 		t.Errorf("projects = %+v", u.Projects)
+	}
+	if len(u.Containers) != 4 {
+		t.Fatalf("containers = %+v", u.Containers)
+	}
+	if c := u.Containers[0]; c != (ContainerUsage{ID: "aaaaaaaaaaaa", Name: "shop-web-1", Project: "shop", CPUPercent: 12.5, MemoryBytes: 3 << 29}) {
+		t.Errorf("first container = %+v", c)
+	}
+	if c := u.Containers[3]; c.Name != "dddddddddddd" || c.Project != "blog" {
+		t.Errorf("a container without a name = %+v", c)
 	}
 	if _, err := parseUsage("garbage"); err == nil {
 		t.Error("garbage parsed")
