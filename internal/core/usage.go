@@ -20,10 +20,20 @@ type ProjectUsage struct {
 	MemoryBytes int64   `json:"memoryBytes"`
 }
 
+// ContainerUsage is what one running container uses.
+type ContainerUsage struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Project     string  `json:"project"`
+	CPUPercent  float64 `json:"cpuPercent"` // 100 = one CPU
+	MemoryBytes int64   `json:"memoryBytes"`
+}
+
 // Usage is a snapshot of the resource use in the VM (I-07).
 type Usage struct {
-	Projects    []ProjectUsage `json:"projects"` // most memory first
-	MemoryBytes int64          `json:"memoryBytes"`
+	Projects    []ProjectUsage   `json:"projects"`   // most memory first
+	Containers  []ContainerUsage `json:"containers"` // most memory first
+	MemoryBytes int64            `json:"memoryBytes"`
 	// MemTotalBytes is the memory of the VM as the engine sees it.
 	MemTotalBytes int64 `json:"memTotalBytes"`
 }
@@ -36,7 +46,7 @@ var usageScript = []string{"sh", "-c", `docker info --format '{{.MemTotal}}' &&
 echo ` + usageSeparator + ` &&
 docker ps --format '{{.ID}}	{{.Label "com.docker.compose.project"}}' &&
 echo ` + usageSeparator + ` &&
-docker stats --no-stream --format '{{.ID}}	{{.CPUPerc}}	{{.MemUsage}}'`}
+docker stats --no-stream --format '{{.ID}}	{{.CPUPerc}}	{{.MemUsage}}	{{.Name}}'`}
 
 // ProjectUsage reads the CPU and memory use of the running containers, summed
 // per Compose project, with the docker CLI in the VM.
@@ -72,7 +82,7 @@ func parseUsage(out string) (Usage, error) {
 	byProject := map[string]*ProjectUsage{}
 	for _, line := range lines(parts[2]) {
 		f := strings.Split(line, "\t")
-		if len(f) != 3 {
+		if len(f) < 3 {
 			continue
 		}
 		project, ok := projectOf[shortID(f[0])]
@@ -91,7 +101,21 @@ func parseUsage(out string) (Usage, error) {
 		mem := parseSize(used)
 		p.MemoryBytes += mem
 		u.MemoryBytes += mem
+		name := shortID(f[0])
+		if len(f) > 3 && f[3] != "" {
+			name = f[3]
+		}
+		u.Containers = append(u.Containers, ContainerUsage{
+			ID: shortID(f[0]), Name: name, Project: project, CPUPercent: cpu, MemoryBytes: mem,
+		})
 	}
+	sort.Slice(u.Containers, func(i, j int) bool {
+		a, b := u.Containers[i], u.Containers[j]
+		if a.MemoryBytes != b.MemoryBytes {
+			return a.MemoryBytes > b.MemoryBytes
+		}
+		return a.Name < b.Name
+	})
 	for _, p := range byProject {
 		u.Projects = append(u.Projects, *p)
 	}
