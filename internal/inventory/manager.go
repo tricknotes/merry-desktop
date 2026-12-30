@@ -22,7 +22,7 @@ type Manager struct {
 	// Look tells what is known about project folders.
 	Look func(ctx context.Context, e folders.Engine, dirs []string) map[string]folders.Info
 	// Places searches folders by Compose project name. nil: no search.
-	Places func(ctx context.Context) map[string][]string
+	Places func(ctx context.Context) *Places
 	// Declared reads the services from the Compose files of a project. nil or
 	// an error: only what has containers is known.
 	Declared func(ctx context.Context, p Project) ([]Declared, error)
@@ -397,7 +397,7 @@ func (m *Manager) Cleanup(ctx context.Context) (Plan, error) {
 		var (
 			raw    Raw
 			usage  dockerapi.DiskUsage
-			places map[string][]string
+			places *Places
 		)
 		err := parallel([]func() error{
 			func() (err error) { raw, err = fetch(ctx, c.client); return },
@@ -416,6 +416,30 @@ func (m *Manager) Cleanup(ctx context.Context) (Plan, error) {
 		return nil
 	})
 	return plan, err
+}
+
+// ProjectItems lists everything of one project, to remove it.
+func (m *Manager) ProjectItems(ctx context.Context, name string) (Group, error) {
+	var group Group
+	err := m.use(ctx, func(c *connection) error {
+		var (
+			raw   Raw
+			usage dockerapi.DiskUsage
+		)
+		err := parallel([]func() error{
+			func() (err error) { raw, err = fetch(ctx, c.client); return },
+			func() (err error) { usage, err = c.client.DiskUsage(ctx); return },
+		}, func(f func() error) error { return f() })
+		if err != nil {
+			return err
+		}
+		group, _ = PlanProject(m.build(ctx, c, raw), usage, name, m.now())
+		return nil
+	})
+	if err == nil && group.Project == "" {
+		err = fmt.Errorf("プロジェクト %s がありません", name)
+	}
+	return group, err
 }
 
 // VolumeSizes measures the volumes.

@@ -61,11 +61,12 @@ func NewManager(o Options) *inventory.Manager {
 		Log:   o.Log,
 	}
 	m.Declared = (&composeReader{wsl: w}).declared
-	m.Places = func(ctx context.Context) map[string][]string {
+	m.Places = func(ctx context.Context) *inventory.Places {
 		if runtime.GOOS == "windows" {
 			return nil // the projects are inside the distros
 		}
-		return folders.FindProjects(ctx, looker.Home())
+		dirs, complete := folders.FindProjects(ctx, looker.Home())
+		return &inventory.Places{Dirs: dirs, Complete: complete}
 	}
 	return m
 }

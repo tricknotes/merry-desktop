@@ -29,7 +29,13 @@ const usage = `使い方: merry <コマンド> [オプション]
   clean    不要なものを表示し、-yes をつけると削除する
   version  バージョンを表示する
 
-各コマンドのオプションは merry <コマンド> -h で表示します。
+例
+  merry status shop                 shop のサービスをすべて表示する
+  merry clean                       不要なものを表示する(消さない)
+  merry clean -gone -yes            フォルダがなくなったプロジェクトのものだけを消す
+  merry clean -project shop -stop   shop のコンテナやボリュームを表示する(-yes で停止して削除)
+
+オプションは merry <コマンド> -h で表示します。status と clean は -json で JSON を出力します。
 `
 
 // app is what the commands share.
