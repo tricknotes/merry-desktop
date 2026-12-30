@@ -2,6 +2,7 @@ package appservice
 
 import (
 	"context"
+	"log/slog"
 	"runtime"
 
 	"github.com/tricknotes/merry-desktop/internal/appinfo"
@@ -32,7 +33,9 @@ type RemoveProgress struct {
 	Total int `json:"total"`
 }
 
+// App is the first call of the window: it also shows that the window works.
 func (s *Service) App() App {
+	slog.Info("window ready")
 	return App{Name: appinfo.DisplayName, Version: appinfo.Version, OS: runtime.GOOS, VM: s.Controller != nil}
 }
 

@@ -1,3 +1,5 @@
 /bin/
 /internal/vm/wsl/assets/engine-agent
 /internal/vm/wsl/assets/engine-agent.gz
+/cmd/merry-desktop/*.syso
+/dist/

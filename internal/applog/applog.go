@@ -48,7 +48,9 @@ func (w *Writer) OpenFile(dir string) (io.Closer, error) {
 		return nil, err
 	}
 	w.mu.Lock()
-	w.w = io.MultiWriter(os.Stderr, f)
+	// The file first: a Windows GUI program has no stderr, and MultiWriter
+	// stops at the first writer that fails.
+	w.w = io.MultiWriter(f, os.Stderr)
 	w.mu.Unlock()
 	return f, nil
 }
