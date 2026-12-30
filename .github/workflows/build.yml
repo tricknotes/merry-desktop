@@ -38,6 +38,20 @@ jobs:
           name: windows-binaries
           path: bin/
 
+  # Tests against a real Docker Engine: the state of a Compose project, and
+  # what the cleanup offers and removes (F-32 to F-34).
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Pull the test image
+        run: docker pull -q alpine:3.22
+      - run: make test-engine
+
   # Runs the Go tests on Windows, including the code that only works there
   # (named pipes, the registry, the Windows certificate store). GitHub's Windows
   # runners have no Smart App Control, so unsigned test binaries run.
