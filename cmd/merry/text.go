@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -117,6 +118,10 @@ func (a *app) clean(ctx context.Context, args []string) error {
 		return errors.New("-project と -gone は、どちらか1つだけを指定してください")
 	case o.stop && o.project == "" && !o.gone:
 		return errors.New("-stop は、-project か -gone と一緒に指定してください")
+	}
+	if !*asJSON {
+		// Measuring big volumes and searching folders can take 10 seconds.
+		fmt.Fprintln(os.Stderr, "不要なものを探し、容量を測っています…")
 	}
 	plan, err := a.plan(ctx, o)
 	if err != nil {
