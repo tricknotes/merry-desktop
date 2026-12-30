@@ -29,6 +29,8 @@ type Info struct {
 	Worktree bool `json:"worktree"`
 	// Branch is the checked out branch; empty when detached or not in git.
 	Branch string `json:"branch"`
+	// Distro is the WSL distro the folder was found in, "" for this machine.
+	Distro string `json:"-"`
 }
 
 // Local looks at a folder of this machine.

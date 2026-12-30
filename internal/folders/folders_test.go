@@ -81,10 +81,10 @@ func TestWSL(t *testing.T) {
 		},
 	}
 	got := w.Look(context.Background(), dirs)
-	if want := (Info{State: Exists, Repo: dirs[0], Branch: "main"}); got[dirs[0]] != want {
+	if want := (Info{State: Exists, Repo: dirs[0], Branch: "main", Distro: "Ubuntu"}); got[dirs[0]] != want {
 		t.Errorf("app = %+v", got[dirs[0]])
 	}
-	if want := (Info{State: Exists, Repo: dirs[0], Worktree: true, Branch: "wt"}); got[dirs[1]] != want {
+	if want := (Info{State: Exists, Repo: dirs[0], Worktree: true, Branch: "wt", Distro: "Ubuntu"}); got[dirs[1]] != want {
 		t.Errorf("worktree = %+v", got[dirs[1]])
 	}
 	if got[dirs[2]].State != Missing || got[dirs[3]].State != Unknown {

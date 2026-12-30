@@ -66,6 +66,8 @@ export interface Service {
   reason: string;
   image: string;
   containers: Container[];
+  /** In the Compose file, but without a container. */
+  absent: boolean;
   dependsOn: { service: string; condition: string; missing: boolean }[];
   ports: Port[];
   volumes: Mount[];

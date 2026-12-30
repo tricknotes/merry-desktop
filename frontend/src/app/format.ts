@@ -1,4 +1,4 @@
-import type { Health, Kind, Port } from "./api";
+import type { Health, Kind, Port, Project } from "./api";
 
 export const HEALTH_LABEL: Record<Health, string> = {
   ok: "正常",
@@ -54,3 +54,13 @@ export function portURL(p: Port): string {
 export const shortDir = (dir: string): string => dir.replace(/^(\/home\/[^/]+|\/Users\/[^/]+|\/root)(?=\/|$)/, "~");
 
 export const shortImage = (image: string): string => image.replace(/@sha256:.*/, "").replace(/^sha256:(.{12}).*/, "$1");
+
+const quote = (s: string): string => (/^[\w@%+=:,./\\~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+
+/** The command that creates one service of a project, for a terminal. */
+export function upCommand(p: Project, service: string): string {
+  const usual = /[\\/](docker-)?compose(\.override)?\.ya?ml$/;
+  const own = p.configFiles.every((f) => usual.test(f) && f.replace(/[\\/][^\\/]+$/, "") === p.dir);
+  const files = own ? "" : p.configFiles.map((f) => ` -f ${quote(f)}`).join("");
+  return `cd ${quote(p.dir)}\ndocker compose -p ${quote(p.name)}${files} up -d ${quote(service)}`;
+}

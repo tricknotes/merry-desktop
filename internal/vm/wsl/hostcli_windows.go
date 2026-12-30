@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/tricknotes/merry-desktop/internal/proc"
 )
 
 // userEnvironmentKey holds the user's environment variables under HKCU.
@@ -78,7 +80,7 @@ func runHostCommand(ctx context.Context, stdin []byte, name string, args ...stri
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
-	hideWindow(cmd)
+	proc.HideWindow(cmd)
 	if err := cmd.Run(); err != nil {
 		return out.String(), fmt.Errorf("%s %v: %w: %s", name, args, err, errOut.String())
 	}

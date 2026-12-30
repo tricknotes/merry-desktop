@@ -60,6 +60,7 @@ func NewManager(o Options) *inventory.Manager {
 		Known: &inventory.KnownStore{Path: filepath.Join(o.DataDir, "projects.json")},
 		Log:   o.Log,
 	}
+	m.Declared = (&composeReader{wsl: w}).declared
 	m.Places = func(ctx context.Context) map[string][]string {
 		if runtime.GOOS == "windows" {
 			return nil // the projects are inside the distros

@@ -156,6 +156,9 @@ func waitFor(ctx context.Context, c *dockerapi.Client, all []Service, level []Se
 	defer cancel()
 	conditions := map[string]string{}
 	for _, s := range level {
+		if s.Absent {
+			continue // not started, so nothing waits
+		}
 		for _, d := range s.DependsOn {
 			if d.Condition != "service_started" {
 				conditions[d.Service] = d.Condition

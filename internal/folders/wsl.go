@@ -79,7 +79,9 @@ func (w WSL) Look(ctx context.Context, dirs []string) map[string]Info {
 			}
 			switch f[0] {
 			case "exists":
-				out[dirs[i]] = wslInfo(f[2], f[3], f[4])
+				info := wslInfo(f[2], f[3], f[4])
+				info.Distro = distro.Name
+				out[dirs[i]] = info
 			case "missing":
 				if p := strings.TrimSuffix(f[1], "/"); p != "" && !isMountParent(p) {
 					missing[dirs[i]] = true
