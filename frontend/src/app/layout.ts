@@ -51,7 +51,7 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
     lines.push({ from, to, kind, points: [] });
   };
 
-  for (const s of project.services) add({ id: `s:${s.name}`, kind: "service", label: s.name, service: s, ...SERVICE });
+  for (const s of project.services) add({ id: `s:${s.name}`, kind: s.absent ? "ghost" : "service", label: s.name, service: s, ...SERVICE });
   for (const s of project.services) {
     for (const d of s.dependsOn) {
       add({ id: `s:${d.service}`, kind: "ghost", label: d.service, ...SERVICE });

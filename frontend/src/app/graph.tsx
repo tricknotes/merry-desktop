@@ -15,7 +15,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
   // The layout only changes with the shape of the project, not with its state.
   const shape = JSON.stringify([
     showVolumes,
-    project.services.map((s) => [s.name, s.dependsOn, s.volumes.map((v) => v.name)]),
+    project.services.map((s) => [s.name, s.absent, s.dependsOn, s.volumes.map((v) => v.name)]),
   ]);
   const picture = useMemo(() => draw(project, volumes, showVolumes), [project.name, shape]);
   const services = new Map(project.services.map((s) => [s.name, s]));
@@ -172,13 +172,13 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
               }
               if (b.kind === "ghost" || !s) {
                 return (
-                  <g {...common} class={cls} aria-label={`${b.label}: コンテナがありません`}>
+                  <g {...common} class={cls} aria-label={`${b.label}: まだ作られていません`}>
                     <rect width={b.w} height={b.h} rx="8" />
                     <text class="name" x="14" y="28">
                       {clip(b.label, 21)}
                     </text>
                     <text class="sub" x="14" y="47">
-                      コンテナがありません
+                      まだ作られていません
                     </text>
                   </g>
                 );

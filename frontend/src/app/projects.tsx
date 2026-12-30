@@ -87,6 +87,7 @@ function Card({ project: p }: { project: Project }) {
   const act = (a: Action) => run(() => api.actOnProject(p.name, [], a));
   const url = `#/project/${encodeURIComponent(p.name)}`;
   const failed = p.services.filter((s) => s.health === "failed");
+  const made = p.services.filter((s) => !s.absent);
   return (
     <article class={`card ${p.health}`} onClick={() => go(url)}>
       <h3>
@@ -96,13 +97,16 @@ function Card({ project: p }: { project: Project }) {
         <State health={p.health} />
       </h3>
       <FolderLine project={p} />
-      <div class="dots" aria-label={`${p.services.length} サービス`}>
-        {p.services.map((s) => (
+      <div class="dots" aria-label={`${made.length} サービス`}>
+        {made.map((s) => (
           <span title={`${s.name}: ${HEALTH_LABEL[s.health]}${s.reason ? `(${s.reason})` : ""}`}>
             <StateMark health={s.health} size={14} />
           </span>
         ))}
-        <small>{p.services.length} サービス</small>
+        <small>
+          {made.length} サービス
+          {made.length < p.services.length && `(ほかに未作成 ${p.services.length - made.length})`}
+        </small>
       </div>
       {failed.length > 0 && (
         <p class="cause">

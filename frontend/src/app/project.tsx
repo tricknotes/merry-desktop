@@ -5,6 +5,7 @@ import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
 import { Logs } from "./logs";
 import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
+import { upCommand } from "./format";
 import { go } from "./route";
 
 type Tab = "graph" | "logs" | "table";
@@ -101,7 +102,8 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {current === "graph" && (
             <div class="split">
               <Graph project={project} volumes={snap.volumes} selected={selected} onSelect={setSelected} />
-              {service && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
+              {service && !service.absent && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
+              {service?.absent && <AbsentPanel project={project} service={service} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
               {selected.startsWith("v:") && <VolumePanel snap={snap} name={selected.slice(2)} onClose={() => setSelected("")} />}
             </div>
           )}
@@ -217,10 +219,10 @@ function ServicePanel(props: {
                 {s.dependsOn.map((d) => (
                   <li>
                     <StateMark health={stateOf(d.service)} />{" "}
-                    <button type="button" class="link" disabled={d.missing} onClick={() => props.onSelect(d.service)}>
+                    <button type="button" class="link" onClick={() => props.onSelect(d.service)}>
                       {d.service}
                     </button>{" "}
-                    <small>{d.missing ? "コンテナがありません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
+                    <small>{d.missing ? "まだ作られていません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
                   </li>
                 ))}
               </ul>
@@ -270,6 +272,57 @@ function ServicePanel(props: {
             ))}
           </ul>
         </dd>
+      </dl>
+    </aside>
+  );
+}
+
+/** A service of the Compose file that was not started (or whose container was removed). */
+function AbsentPanel({ project, service: s, onSelect, onClose }: { project: Project; service: Service; onSelect: (service: string) => void; onClose: () => void }) {
+  const command = upCommand(project, s.name);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [command]);
+  return (
+    <aside class="panel" aria-label={s.name}>
+      <header>
+        <h2>{s.name}</h2>
+        <button type="button" class="close" aria-label="閉じる" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      <p>Compose ファイルにありますが、コンテナはまだ作られていません。作るには、ターミナルで次を実行します。</p>
+      <pre class="command">{command}</pre>
+      <div class="actions">
+        <button type="button" onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true), () => {})}>
+          {copied ? "コピーしました" : "コピー"}
+        </button>
+      </div>
+      <dl>
+        {s.image && (
+          <>
+            <dt>イメージ</dt>
+            <dd>
+              <code>{shortImage(s.image)}</code>
+            </dd>
+          </>
+        )}
+        {s.dependsOn.length > 0 && (
+          <>
+            <dt>依存先</dt>
+            <dd>
+              <ul>
+                {s.dependsOn.map((d) => (
+                  <li>
+                    <button type="button" class="link" onClick={() => onSelect(d.service)}>
+                      {d.service}
+                    </button>{" "}
+                    <small>{d.missing ? "まだ作られていません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
       </dl>
     </aside>
   );

@@ -54,7 +54,12 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			fmt.Fprint(a.out, "(フォルダなし)")
 		}
 		fmt.Fprintln(a.out)
+		var absent []string
 		for _, s := range p.Services {
+			if s.Absent {
+				absent = append(absent, s.Name)
+				continue
+			}
 			if !all && (s.Health == inventory.OK || s.Health == inventory.Done || p.Health == inventory.Stopped) {
 				continue
 			}
@@ -72,6 +77,9 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 				line += " → 影響: " + strings.Join(s.Affects, ", ")
 			}
 			fmt.Fprintln(a.out, line)
+		}
+		if len(absent) > 0 {
+			fmt.Fprintf(a.out, "    未作成: %s\n", strings.Join(absent, ", "))
 		}
 	}
 	if shown == 0 {

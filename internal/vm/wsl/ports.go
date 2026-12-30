@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/engineapi"
+	"github.com/tricknotes/merry-desktop/internal/proc"
 )
 
 // hostListener is a port something listens on, on the Windows host.
@@ -113,7 +114,7 @@ func processName(ctx context.Context, pid int) string {
 
 func hostOutput(ctx context.Context, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
-	hideWindow(cmd)
+	proc.HideWindow(cmd)
 	out, err := cmd.Output()
 	return strings.ReplaceAll(string(out), "\r", ""), err
 }

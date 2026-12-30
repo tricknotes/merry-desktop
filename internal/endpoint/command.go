@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/proc"
 )
 
 // commandConn is a connection over the standard input and output of a command
@@ -26,7 +28,7 @@ type commandConn struct {
 
 func dialCommand(name string, args ...string) (net.Conn, error) {
 	cmd := exec.Command(name, args...)
-	hideWindow(cmd)
+	proc.HideWindow(cmd)
 	c := &commandConn{cmd: cmd, stderr: &tailBuffer{}, ended: make(chan struct{})}
 	cmd.Stderr = c.stderr
 	var err error

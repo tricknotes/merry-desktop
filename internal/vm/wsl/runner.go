@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+
+	"github.com/tricknotes/merry-desktop/internal/proc"
 )
 
 // Result is the outcome of one wsl.exe invocation.
@@ -73,7 +75,7 @@ func (r ExecRunner) command(ctx context.Context, args []string) *exec.Cmd {
 	}
 	// Without WSL_UTF8, wsl.exe prints its own messages as UTF-16.
 	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
-	hideWindow(cmd)
+	proc.HideWindow(cmd)
 	return cmd
 }
 

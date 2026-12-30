@@ -23,9 +23,12 @@ type Manager struct {
 	Look func(ctx context.Context, e folders.Engine, dirs []string) map[string]folders.Info
 	// Places searches folders by Compose project name. nil: no search.
 	Places func(ctx context.Context) map[string][]string
-	Known  *KnownStore
-	Log    *slog.Logger
-	Now    func() time.Time
+	// Declared reads the services from the Compose files of a project. nil or
+	// an error: only what has containers is known.
+	Declared func(ctx context.Context, p Project) ([]Declared, error)
+	Known    *KnownStore
+	Log      *slog.Logger
+	Now      func() time.Time
 
 	connecting sync.Mutex // one search for an engine at a time
 	mu         sync.Mutex
@@ -259,6 +262,23 @@ func (m *Manager) build(ctx context.Context, c *connection, raw Raw) Snapshot {
 			k.Repo = p.Folder.Repo
 			repos[p.Name] = k
 		}
+	}
+	if m.Declared != nil && !c.endpoint.Remote() {
+		var ps []*Project
+		for i := range snap.Projects {
+			if p := &snap.Projects[i]; len(p.Services) > 0 && p.Folder.State == folders.Exists {
+				ps = append(ps, p)
+			}
+		}
+		_ = parallel(ps, func(p *Project) error {
+			declared, err := m.Declared(ctx, *p)
+			if err != nil {
+				m.log().Debug("read the Compose files", "project", p.Name, "err", err)
+				return nil
+			}
+			addAbsent(p, declared)
+			return nil
+		})
 	}
 	if len(repos) > 0 {
 		if err := m.Known.Remember(c.info.ID, repos, now); err != nil {

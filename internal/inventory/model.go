@@ -70,13 +70,15 @@ type Service struct {
 	Name   string `json:"name"`
 	Health Health `json:"health"`
 	// Reason explains a state that is not OK, for people.
-	Reason     string       `json:"reason"`
-	Image      string       `json:"image"`
-	Containers []Container  `json:"containers"`
-	DependsOn  []Dependency `json:"dependsOn"`
-	Ports      []Port       `json:"ports"`
-	Volumes    []Mount      `json:"volumes"`
-	Networks   []string     `json:"networks"`
+	Reason     string      `json:"reason"`
+	Image      string      `json:"image"`
+	Containers []Container `json:"containers"`
+	// Absent: the Compose file has the service, but it has no container.
+	Absent    bool         `json:"absent"`
+	DependsOn []Dependency `json:"dependsOn"`
+	Ports     []Port       `json:"ports"`
+	Volumes   []Mount      `json:"volumes"`
+	Networks  []string     `json:"networks"`
 	// HostNetwork: the service uses the network of the host, so it publishes
 	// ports without the engine knowing.
 	HostNetwork bool `json:"hostNetwork"`
