@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,6 +199,34 @@ func TestPlanCleanup(t *testing.T) {
 	review, _ := section(plan, SectionReview)
 	if want := []string{"-x-1", "down_data", "mine", "old-web-1", "old:1"}; review.Preselect || !slices.Equal(names(review), want) {
 		t.Errorf("review = %v, want %v", names(review), want)
+	}
+}
+
+// Not having looked everywhere must not read as "there is none".
+func TestAnIncompleteSearchIsNotProof(t *testing.T) {
+	var f fake
+	f.volume("down_data", "down")
+	snap := Build(f.raw, nil, now)
+	for complete, want := range map[bool]string{true: "見つかりませんでした", false: "探しきれませんでした"} {
+		review, _ := section(PlanCleanup(snap, dockerapi.DiskUsage{}, &Places{Complete: complete}, now), SectionReview)
+		if got := review.Groups[0].Detail; !strings.Contains(got, want) {
+			t.Errorf("complete %v: %q", complete, got)
+		}
+	}
+}
+
+func TestPlanProject(t *testing.T) {
+	var f fake
+	f.container("done", "web", "running", "Up 1 day", "", mounts("done_data", "shared"))
+	f.container("live", "web", "running", "Up 1 day", "", mounts("shared"))
+	f.volume("done_data", "done")
+	f.volume("shared", "done")
+	g, ok := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "done", now)
+	if got := names(Section{Groups: []Group{g}}); !ok || !slices.Equal(got, []string{"done-web-1", "done_data"}) || !g.Items[0].Running {
+		t.Errorf("project = %v, %+v", got, g)
+	}
+	if _, ok := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "typo", now); ok {
+		t.Error("a project that does not exist")
 	}
 }
 

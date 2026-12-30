@@ -251,8 +251,10 @@ func judge(rc dockerapi.Container, d dockerapi.ContainerDetail, exit int) (Healt
 		return Failed, "起動できませんでした: " + d.State.Error
 	case exit == 0:
 		return Done, "正常に終了しました"
-	case exit == 130 || exit == 137 || exit == 143:
-		// SIGINT, SIGKILL, SIGTERM: somebody stopped it.
+	case exit == 137:
+		return Stopped, "強制終了されました(終了コード 137)"
+	case exit == 130 || exit == 143:
+		// SIGINT or SIGTERM: somebody stopped it.
 		return Stopped, "停止しました"
 	}
 	return Failed, fmt.Sprintf("終了コード %d で終了しました%s", exit, exitHint(exit))

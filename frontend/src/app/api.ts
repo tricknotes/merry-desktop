@@ -187,6 +187,7 @@ export const api = {
   ownVM: () => call<{ setUp: boolean; status: string; sleeping: boolean }>("OwnVM"),
   startVM: () => call<void>("Start"),
   wakeVM: () => call<void>("WakeVM"),
+  projectItems: (name: string) => call<Group>("ProjectItems", name),
   cleanupPlan: () => call<{ sections: Section[] }>("CleanupPlan"),
   remove: (items: Removal[]) => call<Removed[]>("Remove", items),
 };

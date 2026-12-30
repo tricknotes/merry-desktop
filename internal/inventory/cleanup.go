@@ -71,67 +71,154 @@ type Item struct {
 	Running bool `json:"running"`
 }
 
-// PlanCleanup decides what to offer. places are the folders found for the
-// names of projects that have no containers and no known folder.
-func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]string, now time.Time) Plan {
-	volumeSize := map[string]int64{}
+// Places are the folders found for project names.
+type Places struct {
+	Dirs map[string][]string
+	// Complete: every folder was looked at. Otherwise a project that is not in
+	// Dirs may still be somewhere.
+	Complete bool
+}
+
+// planner collects what is offered.
+type planner struct {
+	snap        Snapshot
+	now         time.Time
+	volumeSize  map[string]int64
+	imageShared map[string]int64
+	volumes     map[string]Volume
+	networks    map[string]Network
+	taken       map[string]bool // an item is offered once
+}
+
+func newPlanner(snap Snapshot, usage dockerapi.DiskUsage, now time.Time) *planner {
+	pl := &planner{
+		snap: snap, now: now, volumeSize: map[string]int64{}, imageShared: map[string]int64{},
+		volumes: map[string]Volume{}, networks: map[string]Network{}, taken: map[string]bool{},
+	}
 	for _, v := range usage.Volumes {
 		if v.UsageData != nil {
-			volumeSize[v.Name] = v.UsageData.Size
+			pl.volumeSize[v.Name] = v.UsageData.Size
 		}
 	}
-	imageShared := map[string]int64{}
 	for _, i := range usage.Images {
-		imageShared[i.ID] = max(i.SharedSize, 0)
+		pl.imageShared[i.ID] = max(i.SharedSize, 0)
 	}
-	volumes := map[string]Volume{}
 	for _, v := range snap.Volumes {
-		volumes[v.Name] = v
+		pl.volumes[v.Name] = v
 	}
-	networks := map[string]Network{}
 	for _, n := range snap.Networks {
-		networks[n.Name] = n
+		pl.networks[n.Name] = n
 	}
-	volumeItem := func(v Volume) Item {
-		size, ok := volumeSize[v.Name]
-		if !ok {
-			size = -1
-		}
-		return Item{Kind: KindVolume, ID: v.Name, Name: v.Name, Size: size, Data: true, Detail: createdDetail(v.Created, now)}
-	}
-	imageItem := func(i Image) Item {
-		name := strings.Join(i.Tags, ", ")
-		if name == "" {
-			name = strings.TrimPrefix(i.ID, "sha256:")[:min(12, len(strings.TrimPrefix(i.ID, "sha256:")))]
-		}
-		return Item{Kind: KindImage, ID: i.ID, Name: name, Size: i.Size - imageShared[i.ID], Detail: createdDetail(i.Created, now)}
-	}
-	containerItem := func(c Container) Item {
-		return Item{Kind: KindContainer, ID: c.ID, Name: c.Name, Size: -1, Detail: c.Status, Running: c.Active()}
-	}
+	return pl
+}
 
-	taken := map[string]bool{} // an item is offered once
-	take := func(g *Group, items ...Item) {
-		for _, i := range items {
-			key := string(i.Kind) + " " + i.ID
-			if !taken[key] {
-				taken[key] = true
-				g.Items = append(g.Items, i)
+func (pl *planner) volume(v Volume) Item {
+	size, ok := pl.volumeSize[v.Name]
+	if !ok {
+		size = -1
+	}
+	return Item{Kind: KindVolume, ID: v.Name, Name: v.Name, Size: size, Data: true, Detail: createdDetail(v.Created, pl.now)}
+}
+
+func (pl *planner) image(i Image) Item {
+	item := Item{Kind: KindImage, ID: i.ID, Name: strings.Join(i.Tags, ", "), Size: i.Size - pl.imageShared[i.ID], Detail: createdDetail(i.Created, pl.now)}
+	if item.Name == "" {
+		id := strings.TrimPrefix(i.ID, "sha256:")
+		item.Name = id[:min(12, len(id))]
+		if i.Project != "" {
+			item.Detail = joinNonEmpty(i.Project+" でビルド", item.Detail)
+		}
+	}
+	if item.Size == 0 && i.Size > 0 {
+		item.Detail = joinNonEmpty(item.Detail, "中身はほかのイメージと共有")
+	}
+	return item
+}
+
+func (pl *planner) container(c Container) Item {
+	return Item{Kind: KindContainer, ID: c.ID, Name: c.Name, Size: -1, Detail: c.Status, Running: c.Active()}
+}
+
+func (pl *planner) take(g *Group, items ...Item) {
+	for _, i := range items {
+		key := string(i.Kind) + " " + i.ID
+		if !pl.taken[key] {
+			pl.taken[key] = true
+			g.Items = append(g.Items, i)
+		}
+	}
+}
+
+// networksOf offers the networks only the project itself uses.
+func (pl *planner) networksOf(g *Group, p Project) {
+	for _, name := range p.Networks {
+		n := pl.networks[name]
+		others := slices.DeleteFunc(slices.Clone(n.UsedBy), func(user string) bool {
+			return slices.ContainsFunc(p.Containers(), func(c Container) bool { return c.Name == user })
+		})
+		if len(others) == 0 {
+			pl.take(g, Item{Kind: KindNetwork, ID: n.ID, Name: n.Name, Size: -1})
+		}
+	}
+}
+
+// everything offers all that belongs to the project and that nobody else uses.
+func (pl *planner) everything(p Project) Group {
+	g := Group{Title: p.Name, Project: p.Name, Detail: p.Dir}
+	if used := agoDetail(p.LastUsed, pl.now, "最後の使用"); used != "" && !p.Active() {
+		g.Detail += "(" + used + ")"
+	}
+	own := map[string]bool{}
+	for _, c := range p.Containers() {
+		own[c.Name] = true
+		pl.take(&g, pl.container(c))
+	}
+	pl.networksOf(&g, p)
+	onlyOwn := func(users []string) bool {
+		return !slices.ContainsFunc(users, func(u string) bool { return !own[u] })
+	}
+	for _, name := range p.Volumes {
+		if v := pl.volumes[name]; onlyOwn(v.UsedBy) {
+			pl.take(&g, pl.volume(v))
+		}
+	}
+	// Anonymous volumes of its containers stay behind otherwise.
+	for _, c := range p.Containers() {
+		for _, m := range c.Mounts {
+			if v, ok := pl.volumes[m.Name]; ok && m.Type == "volume" && v.Anonymous && onlyOwn(v.UsedBy) {
+				pl.take(&g, pl.volume(v))
 			}
 		}
 	}
-	// networksOf offers the networks only the project itself uses.
-	networksOf := func(g *Group, p Project) {
-		for _, name := range p.Networks {
-			n := networks[name]
-			others := slices.DeleteFunc(slices.Clone(n.UsedBy), func(user string) bool {
-				return slices.ContainsFunc(p.Containers(), func(c Container) bool { return c.Name == user })
-			})
-			if len(others) == 0 {
-				take(g, Item{Kind: KindNetwork, ID: n.ID, Name: n.Name, Size: -1})
-			}
+	for _, i := range pl.snap.Images {
+		if i.Project == p.Name && onlyOwn(i.UsedBy) {
+			pl.take(&g, pl.image(i))
 		}
 	}
+	return g
+}
+
+// PlanProject lists everything of one project, for a user who is done with
+// it. ok is false if there is no such project.
+func PlanProject(snap Snapshot, usage dockerapi.DiskUsage, name string, now time.Time) (g Group, ok bool) {
+	i := slices.IndexFunc(snap.Projects, func(p Project) bool { return p.Name == name })
+	if i < 0 {
+		return Group{}, false
+	}
+	g = newPlanner(snap, usage, now).everything(snap.Projects[i])
+	if g.Items == nil {
+		g.Items = []Item{}
+	}
+	return g, true
+}
+
+// PlanCleanup decides what to offer. places are the folders found for the
+// names of projects that have no containers and no known folder; nil if
+// nobody looked.
+func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now time.Time) Plan {
+	pl := newPlanner(snap, usage, now)
+	take, networksOf := pl.take, pl.networksOf
+	volumes, volumeItem, imageItem, containerItem := pl.volumes, pl.volume, pl.image, pl.container
 
 	gone := Section{ID: SectionGone, Preselect: true, Title: "フォルダがなくなったプロジェクト",
 		Why: "Compose を起動したフォルダ(git worktree など)が、もうありません。"}
@@ -146,37 +233,7 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 		if p.Folder.State != folders.Missing {
 			continue
 		}
-		g := Group{Title: p.Name, Project: p.Name, Detail: p.Dir}
-		if used := agoDetail(p.LastUsed, now, "最後の使用"); used != "" && !p.Active() {
-			g.Detail += "(" + used + ")"
-		}
-		own := map[string]bool{}
-		for _, c := range p.Containers() {
-			own[c.Name] = true
-			take(&g, containerItem(c))
-		}
-		networksOf(&g, p)
-		onlyOwn := func(users []string) bool {
-			return !slices.ContainsFunc(users, func(u string) bool { return !own[u] })
-		}
-		for _, name := range p.Volumes {
-			if v := volumes[name]; onlyOwn(v.UsedBy) {
-				take(&g, volumeItem(v))
-			}
-		}
-		// Anonymous volumes of its containers stay behind otherwise.
-		for _, c := range p.Containers() {
-			for _, m := range c.Mounts {
-				if v, ok := volumes[m.Name]; ok && m.Type == "volume" && v.Anonymous && onlyOwn(v.UsedBy) {
-					take(&g, volumeItem(v))
-				}
-			}
-		}
-		for _, i := range snap.Images {
-			if i.Project == p.Name && onlyOwn(i.UsedBy) {
-				take(&g, imageItem(i))
-			}
-		}
+		g := pl.everything(p)
 		if len(g.Items) == 0 {
 			continue
 		}
@@ -199,7 +256,7 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 		}
 	}
 	if cacheCount > 0 {
-		take(&cache, Item{Kind: KindBuildCache, ID: "all", Name: fmt.Sprintf("ビルドキャッシュ %d 件", cacheCount), Size: cacheSize})
+		take(&cache, Item{Kind: KindBuildCache, ID: "all", Name: fmt.Sprintf("%d 件", cacheCount), Size: cacheSize})
 	}
 	dangling := Group{Title: "タグのないイメージ", Detail: "作り直されて、名前を失ったイメージです"}
 	for _, i := range snap.Images {
@@ -254,9 +311,12 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 			g.Detail = "フォルダはあります: " + p.Dir
 		case p.Dir != "":
 			g.Detail = "フォルダがあるか確かめられません: " + p.Dir
-		case len(places[p.Name]) > 0:
-			g.Detail = "同じ名前のフォルダがあります: " + strings.Join(places[p.Name], "、")
-		case places != nil:
+		case places == nil:
+		case len(places.Dirs[p.Name]) > 0:
+			g.Detail = "同じ名前のフォルダがあります: " + strings.Join(places.Dirs[p.Name], "、")
+		case !places.Complete:
+			g.Detail = "フォルダが多く、同じ名前のプロジェクトがあるかを探しきれませんでした"
+		default:
 			g.Detail = "同じ名前の Compose プロジェクトは、ホームフォルダに見つかりませんでした"
 		}
 		for _, name := range p.Volumes {

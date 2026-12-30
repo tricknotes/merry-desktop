@@ -2,11 +2,14 @@ package folders
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -18,59 +21,80 @@ var composeFiles = map[string]bool{
 // skipDirs hold no projects of the user and are slow to read.
 var skipDirs = map[string]bool{
 	"node_modules": true, "vendor": true, "Library": true, "AppData": true, "go": true, "dist": true, "target": true, "tmp": true,
+	"__pycache__": true, "site-packages": true, "venv": true, "Pods": true,
 }
 
 const (
-	searchDepth = 7
-	searchTime  = 5 * time.Second
+	searchDepth   = 7
+	searchTime    = 8 * time.Second
+	searchReaders = 16
 )
 
 // FindProjects looks for folders with a Compose file below root and returns
-// them by the project name docker compose gives them. It only helps to say
-// where a leftover volume may come from: a project that is not found is not
-// proof that its folder is gone.
-func FindProjects(ctx context.Context, root string) map[string][]string {
+// them by the project name docker compose gives them. complete is false if
+// time ran out or a folder could not be read. It only helps to say where a
+// leftover volume may come from: a project that is not found is not proof
+// that its folder is gone.
+func FindProjects(ctx context.Context, root string) (found map[string][]string, complete bool) {
 	ctx, cancel := context.WithTimeout(ctx, searchTime)
 	defer cancel()
-	out := map[string][]string{}
+	found = map[string][]string{}
 	if root == "" {
-		return out
+		return found, false
 	}
-	base := strings.Count(filepath.Clean(root), string(filepath.Separator))
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if ctx.Err() != nil {
-			return fs.SkipAll
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		slots = make(chan struct{}, searchReaders)
+	)
+	complete = true
+	var look func(dir string, depth int)
+	look = func(dir string, depth int) {
+		defer wg.Done()
+		slots <- struct{}{}
+		var entries []fs.DirEntry
+		err := ctx.Err()
+		if err == nil {
+			entries, err = os.ReadDir(dir)
 		}
-		if err != nil {
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
+		names := map[string]bool{}
+		for _, e := range entries {
+			if composeFiles[e.Name()] && !e.IsDir() {
+				names[NormalizeName(filepath.Base(dir))] = true
+				names[declaredName(filepath.Join(dir, e.Name()))] = true
 			}
-			return nil
 		}
-		if d.IsDir() {
-			name := d.Name()
+		<-slots
+		mu.Lock()
+		// A folder of somebody else holds no project of the user.
+		if err != nil && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, fs.ErrNotExist) {
+			complete = false
+		}
+		for n := range names {
+			if n != "" {
+				found[n] = append(found[n], dir)
+			}
+		}
+		mu.Unlock()
+		if depth == searchDepth {
+			return
+		}
+		for _, e := range entries {
+			name := e.Name()
 			hidden := strings.HasPrefix(name, ".") && name != ".claude" && name != ".worktrees"
-			if p != root && (skipDirs[name] || hidden || strings.Count(p, string(filepath.Separator))-base > searchDepth) {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !composeFiles[d.Name()] {
-			return nil
-		}
-		dir := filepath.Dir(p)
-		names := []string{NormalizeName(filepath.Base(dir))}
-		if n := declaredName(p); n != "" {
-			names = append(names, n)
-		}
-		for _, n := range names {
-			if have := out[n]; n != "" && (len(have) == 0 || have[len(have)-1] != dir) {
-				out[n] = append(have, dir)
+			if e.IsDir() && !skipDirs[name] && !hidden {
+				wg.Add(1)
+				go look(filepath.Join(dir, name), depth+1)
 			}
 		}
-		return nil
-	})
-	return out
+	}
+	wg.Add(1)
+	go look(filepath.Clean(root), 0)
+	wg.Wait()
+	for _, dirs := range found {
+		sort.Strings(dirs)
+	}
+	return found, complete
 }
 
 var (

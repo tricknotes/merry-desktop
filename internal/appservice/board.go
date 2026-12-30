@@ -96,6 +96,11 @@ func (s *Service) CleanupPlan() (inventory.Plan, error) {
 	return s.Board.Cleanup(context.Background())
 }
 
+// ProjectItems lists everything of one project, to remove it (F-34).
+func (s *Service) ProjectItems(name string) (inventory.Group, error) {
+	return s.Board.ProjectItems(context.Background(), name)
+}
+
 // Remove removes what the user picked and confirmed.
 func (s *Service) Remove(items []inventory.Removal) ([]inventory.Removed, error) {
 	return s.Board.Remove(context.Background(), items, func(done, total int) {

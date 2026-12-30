@@ -15,7 +15,7 @@ func testPlan() inventory.Plan {
 	return inventory.Plan{Sections: []inventory.Section{
 		{ID: inventory.SectionGone, Preselect: true, Groups: []inventory.Group{{Title: "old", Project: "old",
 			Items: []inventory.Item{item(inventory.KindContainer, "c"), item(inventory.KindVolume, "v")}}}},
-		{ID: inventory.SectionRunning, Groups: []inventory.Group{{Title: "ghost", Project: "ghost", Items: []inventory.Item{item(inventory.KindContainer, "run")}}}},
+		{ID: inventory.SectionRunning, Groups: []inventory.Group{{Title: "ghost", Project: "ghost", Items: []inventory.Item{{Kind: inventory.KindContainer, ID: "run", Running: true}}}}},
 		{ID: inventory.SectionReview, Groups: []inventory.Group{{Title: "x", Project: "down", Items: []inventory.Item{item(inventory.KindVolume, "data")}}}},
 	}}
 }
@@ -29,18 +29,27 @@ func picked(rs []inventory.Removal) string {
 }
 
 func TestPick(t *testing.T) {
+	project := func(isRunning bool) inventory.Plan {
+		return inventory.Plan{Sections: []inventory.Section{{ID: sectionProject, Groups: []inventory.Group{{Project: "p", Items: []inventory.Item{
+			{Kind: inventory.KindContainer, ID: "c", Running: isRunning}, {Kind: inventory.KindVolume, ID: "v"},
+		}}}}}}
+	}
 	for _, tc := range []struct {
-		project string
-		keep    bool
-		want    string
+		name string
+		plan inventory.Plan
+		o    cleanOptions
+		want string
 	}{
-		{"", false, "c/old v/old"},
-		{"", true, "c/old"},
-		{"down", false, "data/"},
-		{"ghost", false, ""}, // running: only in the window
+		{"as the window", testPlan(), cleanOptions{}, "c/old v/old"},
+		{"without volumes", testPlan(), cleanOptions{keepVolumes: true}, "c/old"},
+		{"with what runs", testPlan(), cleanOptions{gone: true, stop: true}, "c/old v/old run/ghost"},
+		{"a project", project(false), cleanOptions{project: "p"}, "c/ v/"},
+		{"a running project", project(true), cleanOptions{project: "p"}, ""},
+		{"a running project, stop", project(true), cleanOptions{project: "p", stop: true}, "c/ v/"},
 	} {
-		if got := picked(pick(testPlan(), tc.project, tc.keep)); got != tc.want {
-			t.Errorf("pick(%q, %v) = %q, want %q", tc.project, tc.keep, got, tc.want)
+		got := pick(tc.plan, tc.o)
+		if picked(got) != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, picked(got), tc.want)
 		}
 	}
 }
@@ -48,8 +57,8 @@ func TestPick(t *testing.T) {
 func TestPrintPlanMarksWhatIsSelected(t *testing.T) {
 	var out bytes.Buffer
 	plan := testPlan()
-	printPlan(&app{out: &out}, plan, pick(plan, "", false))
-	for _, want := range []string{"[x] ボリューム v  1.5 kB", "[ ] ボリューム data", "2 件(約 3.0 kB)"} {
+	printPlan(&app{out: &out}, plan, pick(plan, cleanOptions{}))
+	for _, want := range []string{"[x] ボリューム v  1.5 kB", "[ ] ボリューム data", "2 件(約 3.0 kB)", "動いているコンテナが 1 個"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}

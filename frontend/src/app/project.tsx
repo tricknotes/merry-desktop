@@ -4,6 +4,7 @@ import { api, type Action, type Project, type Service, type Snapshot } from "./a
 import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
 import { Logs } from "./logs";
+import { RemoveProjectDialog } from "./remove";
 import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
 import { upCommand } from "./format";
 import { go } from "./route";
@@ -24,6 +25,7 @@ const CONDITION: Record<string, string> = {
 export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string; tab: string }) {
   const project = snap.projects.find((p) => p.name === name);
   const [selected, setSelected] = useState("");
+  const [removing, setRemoving] = useState(false);
   const [busy, error, run, clear] = useBusy();
   useEffect(() => {
     setSelected("");
@@ -68,9 +70,13 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
             <button type="button" disabled={busy || !active} onClick={() => act("restart")}>
               再起動
             </button>
+            <button type="button" disabled={busy} onClick={() => setRemoving(true)}>
+              かたづける…
+            </button>
           </div>
         )}
       </header>
+      {removing && <RemoveProjectDialog name={name} onClose={() => setRemoving(false)} />}
       {error && (
         <p class="error" role="alert">
           {error}

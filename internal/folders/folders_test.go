@@ -103,7 +103,15 @@ func TestFindProjects(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "src", "My.App", "compose.yml"), "services: {}\n")
 	mustWrite(t, filepath.Join(root, "src", "koroku", "compose.yaml"), "# dev\nname: koroku-dev # fixed\nservices: {}\n")
 	mustWrite(t, filepath.Join(root, "src", "x", "node_modules", "dep", "compose.yml"), "services: {}\n")
-	got := FindProjects(context.Background(), root)
+	got, complete := FindProjects(context.Background(), root)
+	if !complete {
+		t.Error("the search is not complete")
+	}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, complete := FindProjects(ended, root); complete {
+		t.Error("a search that was cut short must say so")
+	}
 	if !slices.Equal(got["myapp"], []string{filepath.Join(root, "src", "My.App")}) ||
 		!slices.Equal(got["koroku-dev"], []string{filepath.Join(root, "src", "koroku")}) || got["dep"] != nil {
 		t.Errorf("projects = %v", got)
