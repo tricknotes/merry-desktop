@@ -1,0 +1,98 @@
+// Command merry shows and cleans up Docker and Docker Compose resources from
+// a terminal: it opens the app's main window in a browser (ui), and prints the
+// same findings as text or JSON (status, clean), also for scripts and agents.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"github.com/tricknotes/merry-desktop/internal/appinfo"
+	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
+	"github.com/tricknotes/merry-desktop/internal/settings"
+)
+
+const usage = `使い方: merry <コマンド> [オプション]
+
+  ui       画面をブラウザで開く
+  status   プロジェクトの状態を表示する
+  clean    不要なものを表示し、-yes をつけると削除する
+  version  バージョンを表示する
+
+各コマンドのオプションは merry <コマンド> -h で表示します。
+`
+
+// app is what the commands share.
+type app struct {
+	board *inventory.Manager
+	store *settings.Store
+	out   io.Writer
+}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
+		fmt.Fprintln(os.Stderr, "merry:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 0 {
+		fmt.Print(usage)
+		return nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	// The same files as the app, so that both know the same projects.
+	dir := filepath.Join(configDir, appinfo.ID)
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	a := &app{
+		board: host.NewManager(host.Options{DataDir: dir, OwnVM: appinfo.EngineName, Log: log}),
+		store: &settings.Store{Path: filepath.Join(dir, "settings.json")},
+		out:   os.Stdout,
+	}
+	if s, err := a.store.Load(); err == nil {
+		a.board.Prefer(s.Endpoint)
+	}
+
+	cmd, args := args[0], args[1:]
+	switch cmd {
+	case "ui":
+		return a.ui(ctx, args)
+	case "status":
+		return a.status(ctx, args)
+	case "clean":
+		return a.clean(ctx, args)
+	case "version", "-version", "--version":
+		fmt.Println(appinfo.ID, appinfo.Version)
+		return nil
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+		return nil
+	}
+	return fmt.Errorf("%q というコマンドはありません\n\n%s", cmd, usage)
+}
+
+func writeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}

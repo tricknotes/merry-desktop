@@ -9,7 +9,9 @@
     "build": "tsc -p tsconfig.json && vite build --mode production"
   },
   "dependencies": {
-    "@wailsio/runtime": "3.1.0"
+    "@dagrejs/dagre": "3.1.5",
+    "@wailsio/runtime": "3.1.0",
+    "preact": "11.3.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",

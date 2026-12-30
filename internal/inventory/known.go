@@ -21,6 +21,9 @@ type Known struct {
 	// Dirs are all the folders the project was seen in: worktrees whose
 	// Compose file sets `name:` share one project.
 	Dirs []string `json:"dirs"`
+	// Repo is the main checkout the folder belonged to when it was last seen,
+	// so that a removed worktree is still shown with its repository.
+	Repo string `json:"repo,omitempty"`
 }
 
 const (
@@ -81,7 +84,10 @@ func (s *KnownStore) Remember(engine string, seen map[string]Known, now time.Tim
 	for name, k := range seen {
 		old, ok := have[name]
 		k.Dirs = union(old.Dirs, k.Dirs)
-		if ok && old.Dir == k.Dir && slices.Equal(old.Dirs, k.Dirs) && slices.Equal(old.ConfigFiles, k.ConfigFiles) &&
+		if k.Repo == "" {
+			k.Repo = old.Repo
+		}
+		if ok && old.Dir == k.Dir && old.Repo == k.Repo && slices.Equal(old.Dirs, k.Dirs) && slices.Equal(old.ConfigFiles, k.ConfigFiles) &&
 			k.LastUsed.Sub(old.LastUsed) < time.Hour {
 			continue
 		}

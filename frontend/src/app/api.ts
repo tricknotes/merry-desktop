@@ -1,0 +1,190 @@
+// The Go side of the main window (internal/appservice/board.go).
+import { call } from "../native";
+
+export type Health = "ok" | "starting" | "warning" | "failed" | "done" | "stopped";
+export type Action = "start" | "stop" | "restart";
+export type Kind = "container" | "volume" | "network" | "image" | "buildCache";
+
+export interface App {
+  name: string;
+  version: string;
+  os: string;
+  vm: boolean;
+}
+export interface Endpoint {
+  id: string;
+  name: string;
+  address: string;
+}
+export interface Engine {
+  connected: boolean;
+  endpoint: Endpoint;
+  version: string;
+  os: string;
+  cpus: number;
+  memory: number;
+  preferred: string;
+  error: string;
+}
+export interface Port {
+  ip: string;
+  public: number;
+  private: number;
+  proto: string;
+}
+export interface Mount {
+  type: string;
+  name: string;
+  source: string;
+  target: string;
+  readOnly: boolean;
+}
+export interface Container {
+  id: string;
+  name: string;
+  project: string;
+  service: string;
+  image: string;
+  imageId: string;
+  state: string;
+  status: string;
+  health: Health;
+  reason: string;
+  output: string;
+  oneOff: boolean;
+  exitCode: number;
+  created: string;
+  finished: string;
+  restarts: number;
+  ports: Port[];
+  mounts: Mount[];
+  networks: string[];
+}
+export interface Service {
+  name: string;
+  health: Health;
+  reason: string;
+  image: string;
+  containers: Container[];
+  dependsOn: { service: string; condition: string; missing: boolean }[];
+  ports: Port[];
+  volumes: Mount[];
+  networks: string[];
+  hostNetwork: boolean;
+  affects: string[];
+  blockedBy: string[];
+}
+export interface Folder {
+  state: "exists" | "missing" | "unknown";
+  repo: string;
+  worktree: boolean;
+  branch: string;
+}
+export interface Project {
+  name: string;
+  health: Health;
+  services: Service[];
+  dir: string;
+  configFiles: string[];
+  folder: Folder;
+  volumes: string[];
+  networks: string[];
+  lastUsed: string;
+}
+export interface Volume {
+  name: string;
+  short: string;
+  project: string;
+  driver: string;
+  anonymous: boolean;
+  created: string;
+  usedBy: string[];
+}
+export interface Network {
+  id: string;
+  name: string;
+  short: string;
+  project: string;
+  driver: string;
+  builtIn: boolean;
+  created: string;
+  usedBy: string[];
+  projects: string[];
+}
+export interface Image {
+  id: string;
+  tags: string[];
+  project: string;
+  size: number;
+  created: string;
+  usedBy: string[];
+}
+export interface Snapshot {
+  projects: Project[];
+  loose: Container[];
+  volumes: Volume[];
+  networks: Network[];
+  images: Image[];
+}
+export interface Item {
+  kind: Kind;
+  id: string;
+  name: string;
+  size: number;
+  detail: string;
+  data: boolean;
+  running: boolean;
+}
+export interface Group {
+  title: string;
+  project: string;
+  detail: string;
+  items: Item[];
+}
+export interface Section {
+  id: string;
+  title: string;
+  why: string;
+  preselect: boolean;
+  groups: Group[];
+}
+export interface Removal {
+  kind: Kind;
+  id: string;
+  name: string;
+  stop: boolean;
+  gone: string;
+}
+export interface Removed {
+  kind: Kind;
+  id: string;
+  name: string;
+  error: string;
+  freed: number;
+}
+export interface LogLine {
+  time: string;
+  container: string;
+  stderr: boolean;
+  text: string;
+}
+
+export const api = {
+  app: () => call<App>("App"),
+  engine: () => call<Engine>("Engine"),
+  endpoints: () => call<Endpoint[]>("Endpoints"),
+  selectEndpoint: (id: string) => call<Engine>("SelectEndpoint", id),
+  overview: () => call<Snapshot>("Overview"),
+  actOnProject: (project: string, services: string[], action: Action) =>
+    call<void>("ActOnProject", project, services, action),
+  actOnContainer: (id: string, action: Action) => call<void>("ActOnContainer", id, action),
+  logs: (containers: string[], since: string, tail: number) =>
+    call<LogLine[]>("ContainerLogs", { containers, since, tail }),
+  usages: (ids: string[]) => call<Record<string, { cpuPercent: number; memoryBytes: number }>>("Usages", ids),
+  volumeSizes: () => call<Record<string, number>>("VolumeSizes"),
+  ownVM: () => call<{ setUp: boolean; status: string; sleeping: boolean }>("OwnVM"),
+  startVM: () => call<void>("Start"),
+  wakeVM: () => call<void>("WakeVM"),
+  cleanupPlan: () => call<{ sections: Section[] }>("CleanupPlan"),
+  remove: (items: Removal[]) => call<Removed[]>("Remove", items),
+};

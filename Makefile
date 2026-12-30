@@ -9,7 +9,7 @@ GO_DIRS := cmd internal frontend
 # The engine-agent runs inside the engine VM and is embedded into the app.
 AGENT := internal/vm/wsl/assets/engine-agent
 
-.PHONY: all build test test-engine lint frontend agent dev tidy clean
+.PHONY: all build merry test test-engine lint frontend agent dev tidy clean
 
 all: lint test build
 
@@ -25,8 +25,8 @@ agent:
 # is only built for Windows: the Linux build of Wails needs GTK, which the builder lacks.
 test: frontend agent
 	go test -race ./internal/... ./cmd/engine-agent/
-	go vet ./cmd/merry-dev/
-	go test ./cmd/merry-dev/
+	go vet ./cmd/merry-dev/ ./cmd/merry/
+	go test ./cmd/merry-dev/ ./cmd/merry/
 	$(WINDOWS_ENV) go vet ./...
 
 # Tests against the Docker Engine of this machine. They only touch what they create.
@@ -38,7 +38,11 @@ lint:
 	@unformatted="$$(gofmt -l $(GO_DIRS))"; \
 	if [ -n "$$unformatted" ]; then echo "gofmt needed:"; echo "$$unformatted"; exit 1; fi
 
-build: frontend agent dev
+# The merry command: the main window in a browser, status and clean.
+merry: frontend agent
+	go build -trimpath -o bin/merry ./cmd/merry
+
+build: frontend agent dev merry
 	$(WINDOWS_ENV) go build -tags production -trimpath -ldflags="$(WINDOWS_LDFLAGS)" \
 		-o bin/$(APP).exe ./cmd/$(APP)
 

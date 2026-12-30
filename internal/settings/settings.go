@@ -34,6 +34,8 @@ type Settings struct {
 	// container, no request) before it is stopped (F-06). nil means
 	// DefaultIdleStopMinutes; 0 means never.
 	IdleStopMinutes *int `json:"idleStopMinutes,omitempty"`
+	// Endpoint is the engine the user picked (F-30), "" for automatic.
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 // DefaultIdleStopMinutes is the idle time when the user has not chosen one.

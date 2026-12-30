@@ -1,0 +1,379 @@
+// One project: the picture, its logs and a table (F-32, F-33).
+import { useEffect, useState } from "preact/hooks";
+import { api, type Action, type Project, type Service, type Snapshot } from "./api";
+import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
+import { Graph } from "./graph";
+import { Logs } from "./logs";
+import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
+import { go } from "./route";
+
+type Tab = "graph" | "logs" | "table";
+const TABS: [Tab, string][] = [
+  ["graph", "図"],
+  ["logs", "ログ"],
+  ["table", "表"],
+];
+
+const CONDITION: Record<string, string> = {
+  service_started: "起動したら",
+  service_healthy: "正常になったら",
+  service_completed_successfully: "完了したら",
+};
+
+export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string; tab: string }) {
+  const project = snap.projects.find((p) => p.name === name);
+  const [selected, setSelected] = useState("");
+  const [busy, error, run, clear] = useBusy();
+  useEffect(() => {
+    setSelected("");
+    clear();
+  }, [name]);
+  if (!project) {
+    return (
+      <Empty title={`${name} はありません`}>
+        <p>コンテナもボリュームも残っていません。</p>
+        <p>
+          <a href="#/">プロジェクトの一覧へ</a>
+        </p>
+      </Empty>
+    );
+  }
+  const containers = project.services.flatMap((s) => s.containers);
+  const active = containers.some((c) => c.state === "running" || c.state === "paused" || c.state === "restarting");
+  const act = (action: Action, services: string[] = []) => run(() => api.actOnProject(name, services, action));
+  const service = project.services.find((s) => `s:${s.name}` === selected);
+  const current = (TABS.find(([t]) => t === tab)?.[0] ?? "graph") as Tab;
+
+  return (
+    <div class="page project">
+      <header class="top">
+        <div>
+          <a class="back" href="#/">
+            プロジェクト
+          </a>
+          <h1>
+            {name} <State health={project.health} />
+          </h1>
+          <FolderLine project={project} />
+        </div>
+        {containers.length > 0 && (
+          <div class="actions">
+            <button type="button" disabled={busy} onClick={() => act("start")}>
+              起動
+            </button>
+            <button type="button" disabled={busy || !active} onClick={() => act("stop")}>
+              停止
+            </button>
+            <button type="button" disabled={busy || !active} onClick={() => act("restart")}>
+              再起動
+            </button>
+          </div>
+        )}
+      </header>
+      {error && (
+        <p class="error" role="alert">
+          {error}
+        </p>
+      )}
+      <Problems project={project} onSelect={(s) => (go(`#/project/${encodeURIComponent(name)}`), setSelected(`s:${s}`))} />
+      {containers.length === 0 ? (
+        <Empty title="コンテナがありません">
+          <p>
+            {project.volumes.length > 0
+              ? `ボリュームが ${project.volumes.length} 個残っています。使わないものは、かたづけで消せます。`
+              : "ネットワークだけが残っています。"}
+          </p>
+          <p>
+            <a class="button" href="#/cleanup">
+              かたづけを開く
+            </a>
+          </p>
+        </Empty>
+      ) : (
+        <>
+          <nav class="tabs" aria-label="表示">
+            {TABS.map(([t, label]) => (
+              <a href={`#/project/${encodeURIComponent(name)}/${t}`} aria-current={t === current ? "page" : undefined}>
+                {label}
+              </a>
+            ))}
+          </nav>
+          {current === "graph" && (
+            <div class="split">
+              <Graph project={project} volumes={snap.volumes} selected={selected} onSelect={setSelected} />
+              {service && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
+              {selected.startsWith("v:") && <VolumePanel snap={snap} name={selected.slice(2)} onClose={() => setSelected("")} />}
+            </div>
+          )}
+          {current === "logs" && <Logs containers={containers} />}
+          {current === "table" && <Table project={project} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What is broken, why, and what it takes down with it. */
+function Problems({ project, onSelect }: { project: Project; onSelect: (service: string) => void }) {
+  const failed = project.services.filter((s) => s.health === "failed");
+  if (failed.length === 0) return null;
+  // A cause first: services that fail because of another one come after it.
+  failed.sort((a, b) => a.blockedBy.length - b.blockedBy.length);
+  return (
+    <section class="problems" aria-label="問題">
+      {failed.map((s) => {
+        const output = s.containers.find((c) => c.output)?.output;
+        return (
+          <button type="button" onClick={() => onSelect(s.name)}>
+            <StateMark health="failed" />
+            <span>
+              <b>{s.name}</b> {s.reason}
+              {output && <code>{output.split("\n").at(-1)}</code>}
+              {s.affects.length > 0 && <small>影響: {s.affects.join("、")}</small>}
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+function ServicePanel(props: {
+  project: Project;
+  service: Service;
+  snap: Snapshot;
+  busy: boolean;
+  act: (a: Action, services: string[]) => void;
+  onSelect: (service: string) => void;
+  onClose: () => void;
+}) {
+  const { service: s, snap, busy, act } = props;
+  const active = s.containers.some((c) => c.state === "running" || c.state === "paused" || c.state === "restarting");
+  const output = s.containers.find((c) => c.output)?.output;
+  const stateOf = (name: string) => props.project.services.find((x) => x.name === name)?.health ?? "stopped";
+  const [showLogs, setShowLogs] = useState(false);
+  useEffect(() => setShowLogs(s.health === "failed"), [s.name]);
+  return (
+    <aside class="panel" aria-label={s.name}>
+      <header>
+        <h2>{s.name}</h2>
+        <button type="button" class="close" aria-label="閉じる" onClick={props.onClose}>
+          ×
+        </button>
+      </header>
+      <p>
+        <State health={s.health} /> {s.reason}
+      </p>
+      {output && <pre>{output}</pre>}
+      {s.blockedBy.length > 0 && (
+        <p class="note">
+          依存先に問題があります:{" "}
+          {s.blockedBy.map((b) => (
+            <button type="button" class="link" onClick={() => props.onSelect(b)}>
+              {b}
+            </button>
+          ))}
+        </p>
+      )}
+      <div class="actions">
+        <button type="button" disabled={busy || active} onClick={() => act("start", [s.name])}>
+          起動
+        </button>
+        <button type="button" disabled={busy || !active} onClick={() => act("stop", [s.name])}>
+          停止
+        </button>
+        <button type="button" disabled={busy || !active} onClick={() => act("restart", [s.name])}>
+          再起動
+        </button>
+        <button type="button" aria-pressed={showLogs} onClick={() => setShowLogs(!showLogs)}>
+          ログ
+        </button>
+      </div>
+      {showLogs && <Logs containers={s.containers} />}
+      <dl>
+        <dt>イメージ</dt>
+        <dd>
+          <code>{shortImage(s.image)}</code>
+        </dd>
+        {publicPorts(s.ports).length > 0 && (
+          <>
+            <dt>公開ポート</dt>
+            <dd>
+              <Ports ports={s.ports} />
+            </dd>
+          </>
+        )}
+        {s.hostNetwork && (
+          <>
+            <dt>ネットワーク</dt>
+            <dd>ホストのネットワークをそのまま使います(公開ポートは表示できません)</dd>
+          </>
+        )}
+        {s.dependsOn.length > 0 && (
+          <>
+            <dt>依存先</dt>
+            <dd>
+              <ul>
+                {s.dependsOn.map((d) => (
+                  <li>
+                    <StateMark health={stateOf(d.service)} />{" "}
+                    <button type="button" class="link" disabled={d.missing} onClick={() => props.onSelect(d.service)}>
+                      {d.service}
+                    </button>{" "}
+                    <small>{d.missing ? "コンテナがありません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+        {s.affects.length > 0 && (
+          <>
+            <dt>これに依存するもの</dt>
+            <dd>{s.affects.join("、")}</dd>
+          </>
+        )}
+        {s.volumes.length > 0 && (
+          <>
+            <dt>データとファイル</dt>
+            <dd>
+              <ul>
+                {s.volumes.map((m) => {
+                  const v = snap.volumes.find((x) => x.name === m.name);
+                  return (
+                    <li>
+                      <code>{m.target}</code>{" "}
+                      <small title={m.source}>
+                        ← {m.type === "volume" ? (v?.anonymous ? "匿名ボリューム" : `ボリューム ${v?.short ?? m.name}`) : m.type === "bind" ? shortDir(m.source) : m.type}
+                        {m.readOnly && "(読み取り専用)"}
+                      </small>
+                    </li>
+                  );
+                })}
+              </ul>
+            </dd>
+          </>
+        )}
+        <dt>コンテナ</dt>
+        <dd>
+          <ul>
+            {s.containers.map((c) => (
+              <li>
+                <StateMark health={c.health} /> {c.name}
+                {c.oneOff && <span class="tag">run</span>}
+                <br />
+                <small>
+                  {c.status}
+                  {c.restarts > 0 && `、再起動 ${c.restarts} 回`}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </dl>
+    </aside>
+  );
+}
+
+function VolumePanel({ snap, name, onClose }: { snap: Snapshot; name: string; onClose: () => void }) {
+  const v = snap.volumes.find((x) => x.name === name);
+  return (
+    <aside class="panel" aria-label={name}>
+      <header>
+        <h2>{v?.anonymous ? "匿名ボリューム" : (v?.short ?? name)}</h2>
+        <button type="button" class="close" aria-label="閉じる" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      <dl>
+        <dt>名前</dt>
+        <dd>
+          <code>{name}</code>
+        </dd>
+        <dt>使っているコンテナ</dt>
+        <dd>
+          <ul>{v?.usedBy.map((c) => <li>{c}</li>)}</ul>
+        </dd>
+        {v && known(v.created) && (
+          <>
+            <dt>作成</dt>
+            <dd>{ago(v.created)}</dd>
+          </>
+        )}
+      </dl>
+    </aside>
+  );
+}
+
+function Table({ project }: { project: Project }) {
+  const running = project.services.flatMap((s) => s.containers).filter((c) => c.state === "running");
+  const [usage, setUsage] = useState<Record<string, { cpuPercent: number; memoryBytes: number }>>({});
+  const key = running.map((c) => c.id).sort().join();
+  useEffect(() => {
+    let stopped = false;
+    let timer = 0;
+    const read = async () => {
+      try {
+        const u = running.length > 0 ? await api.usages(running.map((c) => c.id)) : {};
+        if (!stopped) setUsage(u);
+      } catch {
+        // The numbers are extra; the connection state is shown elsewhere.
+      }
+      if (!stopped) timer = window.setTimeout(read, 3000);
+    };
+    void read();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [key]);
+  const total = Object.values(usage).reduce((a, u) => ({ cpu: a.cpu + u.cpuPercent, mem: a.mem + u.memoryBytes }), { cpu: 0, mem: 0 });
+  return (
+    <div class="scroll">
+      <table class="list">
+        <thead>
+          <tr>
+            <th>サービス</th>
+            <th>状態</th>
+            <th>イメージ</th>
+            <th>ポート</th>
+            <th class="num">CPU</th>
+            <th class="num">メモリ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {project.services.flatMap((s) =>
+            s.containers.map((c, i) => (
+              <tr>
+                <td>
+                  {i === 0 && <b>{s.name}</b>}
+                  {s.containers.length > 1 && <small> {c.name}</small>}
+                </td>
+                <td>
+                  <StateMark health={s.containers.length > 1 ? c.health : s.health} /> <small>{c.reason || c.status}</small>
+                </td>
+                <td>
+                  <code>{shortImage(c.image)}</code>
+                </td>
+                <td>
+                  <Ports ports={c.ports} />
+                </td>
+                <td class="num">{usage[c.id] ? `${usage[c.id].cpuPercent.toFixed(1)}%` : ""}</td>
+                <td class="num">{usage[c.id] ? bytes(usage[c.id].memoryBytes) : ""}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+        {running.length > 1 && total.mem > 0 && (
+          <tfoot>
+            <tr>
+              <td colSpan={4}>合計(CPU は 100% が 1 コア分)</td>
+              <td class="num">{total.cpu.toFixed(1)}%</td>
+              <td class="num">{bytes(total.mem)}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+}

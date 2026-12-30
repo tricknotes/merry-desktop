@@ -13,3 +13,6 @@ const (
 	// EngineName is the name of the VM that runs the container engine.
 	EngineName = ID + "-engine"
 )
+
+// Version is set when a release is built (-ldflags "-X ...appinfo.Version=0.1.0").
+var Version = "dev"

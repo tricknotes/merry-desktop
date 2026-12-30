@@ -18,8 +18,9 @@ type WSL struct {
 	// List returns the distros a user could have started a project from (not
 	// the ones that only hold an engine).
 	List func(ctx context.Context) ([]Distro, error)
-	// Run runs a command in a distro and returns what it printed.
-	Run func(ctx context.Context, distro string, args ...string) (string, error)
+	// Run runs a shell script in a distro, passed on its standard input (not as
+	// an argument, which wsl.exe may change), and returns what it printed.
+	Run func(ctx context.Context, distro, script string, args ...string) (string, error)
 }
 
 // wslScript prints one line per folder: state, closest existing parent, the
@@ -43,7 +44,8 @@ const wslScript = `for dir in "$@"; do
     while [ ! -d "$d" ] && [ "$d" != / ]; do d=$(dirname "$d"); done
     if [ -x "$d" ]; then printf 'missing\t%s\t\t\t\n' "$d"; else printf 'unknown\t\t\t\t\n'; fi
   fi
-done`
+done
+`
 
 // Look returns what is known about each folder (absolute Linux paths). A
 // folder is Missing only if every distro was asked and none has it.
@@ -63,7 +65,7 @@ func (w WSL) Look(ctx context.Context, dirs []string) map[string]Info {
 			complete = false // it may have the folder; do not start it to ask
 			continue
 		}
-		text, err := w.Run(ctx, distro.Name, append([]string{"sh", "-c", wslScript, "sh"}, dirs...)...)
+		text, err := w.Run(ctx, distro.Name, wslScript, dirs...)
 		lines := strings.Split(strings.TrimRight(strings.ReplaceAll(text, "\r", ""), "\n"), "\n")
 		if err != nil || len(lines) != len(dirs) {
 			complete = false
