@@ -51,6 +51,8 @@ type Section struct {
 // Group is something the user decides about as one: a project, or a kind.
 type Group struct {
 	Title string `json:"title"`
+	// Project is the Compose project the items belong to, "" if none.
+	Project string `json:"project"`
 	// Detail is the evidence: the folder, how long ago it was used.
 	Detail string `json:"detail"`
 	Items  []Item `json:"items"`
@@ -144,8 +146,8 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 		if p.Folder.State != folders.Missing {
 			continue
 		}
-		g := Group{Title: p.Name, Detail: p.Dir}
-		if used := agoDetail(p.LastUsed, now, "使用"); used != "" && !p.Active() {
+		g := Group{Title: p.Name, Project: p.Name, Detail: p.Dir}
+		if used := agoDetail(p.LastUsed, now, "最後の使用"); used != "" && !p.Active() {
 			g.Detail += "(" + used + ")"
 		}
 		own := map[string]bool{}
@@ -224,7 +226,7 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 		if len(cs) == 0 || p.Active() || now.Sub(p.LastUsed) < unusedFor {
 			continue
 		}
-		g := Group{Title: "止まっているプロジェクト: " + p.Name, Detail: joinNonEmpty(agoDetail(p.LastUsed, now, "使用"), p.Dir)}
+		g := Group{Title: "止まっているプロジェクト: " + p.Name, Project: p.Name, Detail: joinNonEmpty(agoDetail(p.LastUsed, now, "最後の使用"), p.Dir)}
 		for _, c := range cs {
 			take(&g, containerItem(c))
 		}
@@ -246,7 +248,7 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places map[string][]s
 		if len(p.Containers()) > 0 {
 			continue
 		}
-		g := Group{Title: "コンテナがないプロジェクトのボリューム: " + p.Name}
+		g := Group{Title: "コンテナがないプロジェクトのボリューム: " + p.Name, Project: p.Name}
 		switch {
 		case p.Dir != "" && p.Folder.State == folders.Exists:
 			g.Detail = "フォルダはあります: " + p.Dir
@@ -309,9 +311,9 @@ func agoDetail(t, now time.Time, what string) string {
 	}
 	days := int(now.Sub(t).Hours() / 24)
 	if days < 1 {
-		return "今日" + what
+		return what + ": 今日"
 	}
-	return fmt.Sprintf("%d 日前に%s", days, what)
+	return fmt.Sprintf("%s: %d 日前", what, days)
 }
 
 func joinNonEmpty(parts ...string) string {

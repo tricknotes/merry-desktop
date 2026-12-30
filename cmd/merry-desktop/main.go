@@ -1,4 +1,6 @@
-// Command merry-desktop is the tray app that runs the container engine VM.
+// Command merry-desktop is the desktop app: a main window that shows and cleans
+// up what is in the engine, and a tray icon that also runs the engine VM where
+// the app has one (Windows).
 package main
 
 import (
@@ -21,6 +23,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/applog"
 	"github.com/tricknotes/merry-desktop/internal/appservice"
 	"github.com/tricknotes/merry-desktop/internal/core"
+	"github.com/tricknotes/merry-desktop/internal/host"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/ui/icons"
 	"github.com/tricknotes/merry-desktop/internal/vm"
@@ -72,7 +75,12 @@ func main() {
 	}
 	logDir := filepath.Join(cacheDir, appinfo.ID, "logs")
 	logger, logWriter := applog.New()
-	controller := core.NewController(newBackend(), logger)
+	// macOS has no VM of its own (it uses the engine the user has).
+	backend := newBackend()
+	var controller *core.Controller
+	if backend != nil {
+		controller = core.NewController(backend, logger)
+	}
 	store := &settings.Store{Path: filepath.Join(configDir, appinfo.ID, "settings.json")}
 	var app *application.App
 	service := appservice.New(controller, store, func(name string, data any) {
@@ -81,6 +89,19 @@ func main() {
 		}
 	})
 
+	options := host.Options{DataDir: filepath.Join(configDir, appinfo.ID), Log: logger}
+	if controller != nil {
+		options.OwnVM = engineName()
+		if e, ok := backend.(interface{ HostEndpoint() string }); ok {
+			options.OwnAddress = e.HostEndpoint
+		}
+	}
+	board := host.NewManager(options)
+	service.Board = board
+	if saved, err := store.Load(); err == nil {
+		board.Prefer(saved.Endpoint)
+	}
+
 	if home, err := os.UserHomeDir(); err == nil {
 		// Not Documents: that folder is often synced (OneDrive), and backups
 		// can be large.
@@ -88,7 +109,7 @@ func main() {
 	}
 
 	notifier := notifications.New()
-	// A second launch asks for the settings window; served once it exists.
+	// A second launch asks for the main window; served once it exists.
 	secondLaunch := make(chan struct{}, 1)
 	app = application.New(application.Options{
 		Name:     appinfo.DisplayName,
@@ -97,19 +118,19 @@ func main() {
 			Handler: application.AssetFileServerFS(frontend.Dist),
 		},
 		// One app per user: a second one would fight over the named pipe and
-		// the engine-agent session. Launching it again opens the settings of
+		// the engine-agent session. Launching it again opens the window of
 		// the running one instead (the new process exits inside New).
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: appinfo.ID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				logger.Info("second launch: showing the settings")
+				logger.Info("second launch: showing the window")
 				select {
 				case secondLaunch <- struct{}{}:
 				default: // one request is already waiting
 				}
 			},
 		},
-		// Stay in the tray when the settings window closes; only Quit exits.
+		// Stay in the tray when the windows close; only Quit exits.
 		Windows: application.WindowsOptions{DisableQuitOnLastWindowClosed: true},
 		Linux:   application.LinuxOptions{DisableQuitOnLastWindowClosed: true},
 	})
@@ -121,16 +142,19 @@ func main() {
 		defer logFile.Close()
 	}
 
+	openMain := singleWindow(app, application.WebviewWindowOptions{
+		Name: "main", Title: appinfo.DisplayName, Width: 1180, Height: 780, MinWidth: 720, MinHeight: 480, URL: "/",
+	})
 	openSettings := singleWindow(app, application.WebviewWindowOptions{
-		Name: "settings", Title: appinfo.DisplayName + " - 設定", Width: 420, Height: 720, URL: "/",
+		Name: "settings", Title: appinfo.DisplayName + " - VM の設定", Width: 460, Height: 720, URL: "/settings.html?window",
 	})
 	openSetup := singleWindow(app, application.WebviewWindowOptions{
-		Name: "setup", Title: appinfo.DisplayName + " - セットアップ", Width: 480, Height: 560, URL: "/setup.html",
+		Name: "setup", Title: appinfo.DisplayName + " - セットアップ", Width: 480, Height: 560, URL: "/setup.html?window",
 	})
 
 	go func() {
 		for range secondLaunch {
-			application.InvokeAsync(openSettings)
+			application.InvokeAsync(openMain)
 		}
 	}()
 
@@ -141,17 +165,54 @@ func main() {
 
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
+	menu.Add("開く").OnClick(func(*application.Context) { openMain() })
+	menu.AddSeparator()
 	statusItem := menu.Add("").SetEnabled(false)
-	menu.AddSeparator()
-	startItem := menu.Add("起動").OnClick(func(*application.Context) { run(controller.Start) })
-	stopItem := menu.Add("停止").OnClick(func(*application.Context) { run(controller.Stop) })
-	restartItem := menu.Add("再起動").OnClick(func(*application.Context) { run(controller.Restart) })
-	menu.AddSeparator()
-	menu.Add("セットアップ...").OnClick(func(*application.Context) { openSetup() })
-	menu.Add("設定を開く").OnClick(func(*application.Context) { openSettings() })
-	menu.Add("診断レポートを作成").OnClick(func(*application.Context) {
-		go writeDiagnostics(app, controller, service, logDir, logger)
-	})
+	setTray := func(status vm.Status, label, message string) {
+		tray.SetIcon(icons.Tray(status))
+		tooltip := appinfo.DisplayName + ": " + label
+		if message != "" {
+			tooltip += "\n" + message
+		}
+		tray.SetTooltip(tooltip)
+		statusItem.SetLabel("状態: " + label)
+	}
+	if controller != nil {
+		startItem := menu.Add("VM を起動").OnClick(func(*application.Context) { run(controller.Start) })
+		stopItem := menu.Add("VM を停止").OnClick(func(*application.Context) { run(controller.Stop) })
+		restartItem := menu.Add("VM を再起動").OnClick(func(*application.Context) { run(controller.Restart) })
+		menu.AddSeparator()
+		menu.Add("VM のセットアップ...").OnClick(func(*application.Context) { openSetup() })
+		menu.Add("VM の設定").OnClick(func(*application.Context) { openSettings() })
+		menu.Add("診断レポートを作成").OnClick(func(*application.Context) {
+			go writeDiagnostics(app, controller, service, logDir, logger)
+		})
+		refreshTray := func(s core.Snapshot) {
+			label := statusLabels[s.Status]
+			if s.Status == vm.StatusRunning && s.Sleeping {
+				label = sleepingLabel
+			}
+			setTray(s.Status, "VM は"+label, s.Message)
+			startItem.SetEnabled(s.Status == vm.StatusStopped || s.Status == vm.StatusError)
+			stopItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
+			restartItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
+			menu.Update()
+		}
+		refreshTray(controller.Snapshot())
+		controller.OnChange(refreshTray)
+		// Notices (such as a slow bind mount) also reach docker compose users, who
+		// do not see the warnings the docker CLI prints.
+		controller.OnNotice(func(msg string) {
+			err := notifier.SendNotification(notifications.NotificationOptions{
+				ID: fmt.Sprintf("notice-%d", time.Now().UnixNano()), Title: appinfo.DisplayName, Body: msg,
+			})
+			if err != nil {
+				logger.Warn("notification", "err", err)
+			}
+		})
+	} else {
+		setTray(vm.StatusStopped, "接続していません", "")
+	}
 	autostartItem := menu.AddCheckbox("ログイン時に起動", false)
 	autostartItem.OnClick(func(ctx *application.Context) {
 		item := ctx.ClickedMenuItem()
@@ -165,36 +226,6 @@ func main() {
 	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetMenu(menu)
 
-	refreshTray := func(s core.Snapshot) {
-		label := statusLabels[s.Status]
-		if s.Status == vm.StatusRunning && s.Sleeping {
-			label = sleepingLabel
-		}
-		tray.SetIcon(icons.Tray(s.Status))
-		tooltip := appinfo.DisplayName + ": " + label
-		if s.Message != "" {
-			tooltip += "\n" + s.Message
-		}
-		tray.SetTooltip(tooltip)
-		statusItem.SetLabel("状態: " + label)
-		startItem.SetEnabled(s.Status == vm.StatusStopped || s.Status == vm.StatusError)
-		stopItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
-		restartItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
-		menu.Update()
-	}
-	refreshTray(controller.Snapshot())
-	controller.OnChange(refreshTray)
-	// Notices (such as a slow bind mount) also reach docker compose users, who
-	// do not see the warnings the docker CLI prints.
-	controller.OnNotice(func(msg string) {
-		err := notifier.SendNotification(notifications.NotificationOptions{
-			ID: fmt.Sprintf("notice-%d", time.Now().UnixNano()), Title: appinfo.DisplayName, Body: msg,
-		})
-		if err != nil {
-			logger.Warn("notification", "err", err)
-		}
-	})
-
 	if enabled, err := app.Autostart.IsEnabled(); err == nil {
 		autostartItem.SetChecked(enabled)
 		menu.Update()
@@ -204,8 +235,26 @@ func main() {
 
 	// Start the background work once the app is up, so that windows can be opened.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		go backgroundLoop(service, logger, openSetup, *launchedAtLogin)
+		if !*launchedAtLogin {
+			openMain()
+		}
+		go board.Watch(context.Background(), func() {
+			app.Event.Emit(appservice.EventBoard, nil)
+			if controller == nil {
+				if e := board.Engine(context.Background()); e.Connected {
+					setTray(vm.StatusRunning, e.Endpoint.Name+" に接続中", "")
+				} else {
+					setTray(vm.StatusStopped, "接続していません", "")
+				}
+				menu.Update()
+			}
+		})
+		if controller != nil {
+			go backgroundLoop(service, logger, *launchedAtLogin)
+		}
 	})
+	// macOS: a click on the Dock icon when all windows are closed.
+	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { openMain() })
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
@@ -248,9 +297,10 @@ func singleWindow(app *application.App, opts application.WebviewWindowOptions) f
 	}
 }
 
-// backgroundLoop loads the settings, guides a first run to the setup window,
-// starts the VM after login (F-05) and keeps the tray status fresh.
-func backgroundLoop(service *appservice.Service, logger *slog.Logger, openSetup func(), launchedAtLogin bool) {
+// backgroundLoop loads the settings, starts the VM after login (F-05) and keeps
+// the tray status fresh. The VM is optional: the main window leads to its
+// setup when no engine is found.
+func backgroundLoop(service *appservice.Service, logger *slog.Logger, launchedAtLogin bool) {
 	ctx := context.Background()
 	controller, store := service.Controller, service.Settings
 	if saved, err := store.Load(); err != nil {
@@ -274,10 +324,6 @@ func backgroundLoop(service *appservice.Service, logger *slog.Logger, openSetup 
 	needSetup, err := controller.NeedsSetup(ctx)
 	if err != nil {
 		logger.Warn("check setup", "err", err)
-	}
-	if needSetup {
-		// First run: guide the user instead of only showing an error icon.
-		openSetup()
 	}
 	controller.Refresh(ctx)
 	if launchedAtLogin && !needSetup && controller.Snapshot().Status == vm.StatusStopped {

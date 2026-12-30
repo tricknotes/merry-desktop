@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/core"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
@@ -23,8 +24,12 @@ const (
 // Service exposes the controller and the settings to the windows. Every
 // exported method is callable from the frontend.
 type Service struct {
+	// Controller drives the app's own VM. nil: this machine has none (macOS,
+	// or `merry` in a browser); then only the methods in board.go work.
 	Controller *core.Controller
-	Settings   *settings.Store
+	// Board shows and cleans up what is in the engine.
+	Board    *inventory.Manager
+	Settings *settings.Store
 	// Emit sends an event to the windows. It must not block.
 	Emit func(name string, data any)
 	// BackupDir is the host folder for volume backups (I-03).
@@ -34,8 +39,10 @@ type Service struct {
 // New returns a Service and forwards status changes to emit as EventChanged.
 func New(controller *core.Controller, store *settings.Store, emit func(name string, data any)) *Service {
 	s := &Service{Controller: controller, Settings: store, Emit: emit}
-	controller.OnChange(func(snap core.Snapshot) { s.emit(EventChanged, snap) })
-	controller.OnNotice(func(msg string) { s.emit(EventNotice, msg) })
+	if controller != nil {
+		controller.OnChange(func(snap core.Snapshot) { s.emit(EventChanged, snap) })
+		controller.OnNotice(func(msg string) { s.emit(EventNotice, msg) })
+	}
 	return s
 }
 
@@ -46,6 +53,9 @@ func (s *Service) emit(name string, data any) {
 }
 
 func (s *Service) GetSnapshot() core.Snapshot {
+	if s.Controller == nil {
+		return core.Snapshot{Status: vm.StatusStopped}
+	}
 	return s.Controller.Snapshot()
 }
 

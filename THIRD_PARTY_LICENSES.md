@@ -49,7 +49,13 @@ Go 標準ライブラリ(BSD-3-Clause)と、このリポジトリのコードだ
 ### フロント(`frontend/`)
 
 `spikes/wails/frontend` と同じ構成(`@wailsio/runtime` MIT、Vite MIT、TypeScript Apache-2.0)。
-配布物に入るのは `@wailsio/runtime` だけ。
+配布物に入るのは次のもの。
+
+| 依存 | 版 | ライセンス |
+| --- | --- | --- |
+| `@wailsio/runtime` | 3.1.0 | MIT |
+| preact | 11.3.0 | MIT(メイン画面) |
+| `@dagrejs/dagre`、`@dagrejs/graphlib` | 3.1.5、4.1.0 | MIT(プロジェクトの図の配置) |
 
 ## フェーズ0 UIスパイク(`spikes/wails`)
 

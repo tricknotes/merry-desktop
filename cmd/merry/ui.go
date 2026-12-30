@@ -1,0 +1,79 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os/exec"
+	"runtime"
+	"time"
+
+	"github.com/tricknotes/merry-desktop/frontend"
+	"github.com/tricknotes/merry-desktop/internal/appservice"
+	"github.com/tricknotes/merry-desktop/internal/devui"
+	"github.com/tricknotes/merry-desktop/internal/folders"
+)
+
+// ui serves the main window to a browser on this machine (F-37).
+func (a *app) ui(ctx context.Context, args []string) error {
+	fset := flag.NewFlagSet("ui", flag.ContinueOnError)
+	addr := fset.String("addr", "127.0.0.1:0", "待ち受けるアドレス(ループバックだけ。ポート 0 は空いているものを使う)")
+	open := fset.Bool("open", true, "ブラウザを開く")
+	if err := fset.Parse(args); err != nil {
+		return err
+	}
+	hostName, port, err := net.SplitHostPort(*addr)
+	if err != nil {
+		return err
+	}
+	if ip := net.ParseIP(hostName); ip == nil || !ip.IsLoopback() {
+		return errors.New("-addr には 127.0.0.1 のようなループバックのアドレスを指定してください")
+	}
+	service := appservice.New(nil, a.store, nil)
+	service.Board = a.board
+	dist, err := fs.Sub(frontend.Dist, "dist")
+	if err != nil {
+		return err
+	}
+	srv, err := devui.New(service, dist)
+	if err != nil {
+		return err
+	}
+	service.Emit = srv.Emit
+	l, err := net.Listen("tcp", net.JoinHostPort(hostName, port))
+	if err != nil {
+		return err
+	}
+	httpSrv := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = httpSrv.Serve(l) }()
+	defer httpSrv.Close()
+	go a.board.Watch(ctx, func() { srv.Emit(appservice.EventBoard, nil) })
+
+	url := fmt.Sprintf("http://%s/?token=%s", l.Addr(), srv.Token)
+	fmt.Println(url)
+	fmt.Println("この URL を知っている人は、この PC の Docker を操作できます。Ctrl+C で終わります。")
+	if *open {
+		if err := openBrowser(url); err != nil {
+			fmt.Println("ブラウザを開けませんでした。上の URL を開いてください。")
+		}
+	}
+	<-ctx.Done()
+	return nil
+}
+
+func openBrowser(url string) error {
+	switch {
+	case runtime.GOOS == "darwin":
+		return exec.Command("open", url).Run()
+	case runtime.GOOS == "windows":
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Run()
+	case folders.InWSL():
+		// WSL forwards localhost, so the browser of Windows can open it.
+		return exec.Command("powershell.exe", "-NoProfile", "-Command", "Start-Process", "'"+url+"'").Run()
+	}
+	return exec.Command("xdg-open", url).Run()
+}

@@ -246,9 +246,24 @@ func (m *Manager) build(ctx context.Context, c *connection, raw Raw) Snapshot {
 	infos := m.Look(ctx, folders.Engine{
 		Remote: c.endpoint.Remote(), Address: c.endpoint.Address, Host: c.info.Name, OS: c.info.OperatingSystem,
 	}, ask)
+	repos := map[string]Known{}
 	for i := range snap.Projects {
 		p := &snap.Projects[i]
 		p.Dir, p.Folder = settle(p.Dir, dirsOf(*p), infos)
+		k, ok := known[p.Name]
+		switch {
+		case !ok:
+		case p.Folder.State != folders.Exists:
+			p.Folder.Repo = k.Repo
+		case p.Folder.Repo != k.Repo:
+			k.Repo = p.Folder.Repo
+			repos[p.Name] = k
+		}
+	}
+	if len(repos) > 0 {
+		if err := m.Known.Remember(c.info.ID, repos, now); err != nil {
+			m.log().Warn("remember projects", "err", err)
+		}
 	}
 	return snap
 }
@@ -303,12 +318,14 @@ func seenProjects(raw Raw, now time.Time) map[string]Known {
 }
 
 // parallel runs f for each item, a few at a time, and returns the first error.
-func parallel[T any](items []T, f func(T) error) error {
+func parallel[T any](items []T, f func(T) error) error { return parallelN(8, items, f) }
+
+func parallelN[T any](n int, items []T, f func(T) error) error {
 	var (
 		wg    sync.WaitGroup
 		once  sync.Once
 		first error
-		slots = make(chan struct{}, 8)
+		slots = make(chan struct{}, n)
 	)
 	for _, item := range items {
 		wg.Add(1)
@@ -532,9 +549,11 @@ func (m *Manager) Watch(ctx context.Context, changed func()) {
 			})
 		}
 	}
+	wait := 3 * time.Second
 	for ctx.Err() == nil {
 		err := m.use(ctx, func(c *connection) error {
 			soon()
+			wait = 3 * time.Second
 			// Follow a switch to another engine.
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
@@ -570,8 +589,10 @@ func (m *Manager) Watch(ctx context.Context, changed func()) {
 			soon()
 			select {
 			case <-ctx.Done():
-			case <-time.After(3 * time.Second):
+			case <-time.After(wait):
 			}
+			// Looking for an engine starts processes on Windows: get slower.
+			wait = min(wait*2, 15*time.Second)
 		}
 	}
 }

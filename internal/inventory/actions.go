@@ -291,7 +291,8 @@ func (m *Manager) Usages(ctx context.Context, ids []string) (map[string]Usage, e
 	out := map[string]Usage{}
 	return out, m.use(ctx, func(c *connection) error {
 		var mu sync.Mutex
-		return parallel(ids, func(id string) error {
+		// Each one waits for a second sample: ask many at once.
+		return parallelN(32, ids, func(id string) error {
 			s, err := c.client.Stats(ctx, id)
 			var answered *dockerapi.Error
 			if errors.As(err, &answered) {

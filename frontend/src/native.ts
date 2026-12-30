@@ -1,6 +1,6 @@
 // Calls into the Go side (internal/appservice.Service) and its events.
-// In the app this goes through Wails bindings. In the development UI
-// (`merry-dev ui`, internal/devui) it goes over HTTP; that page is opened with
+// In the app this goes through Wails bindings. In a browser (`merry ui` and
+// `merry-dev ui`, internal/devui) it goes over HTTP; that page is opened with
 // ?token=..., which is kept for the session so that links between pages work.
 
 const SERVICE = "github.com/tricknotes/merry-desktop/internal/appservice.Service";
@@ -18,7 +18,7 @@ function devToken(): string | null {
 
 const token = devToken();
 
-/** True in the development UI served by `merry-dev ui`. */
+/** True in a browser, false in the app. */
 export const isDevUI = token !== null;
 
 type Listener = (data: unknown) => void;
@@ -39,10 +39,11 @@ export async function call<T = unknown>(method: string, ...args: unknown[]): Pro
   return (await res.json()) as T;
 }
 
-export function on(name: string, listener: Listener): void {
+/** Calls listener for each event; the result stops it. */
+export function on(name: string, listener: Listener): () => void {
   if (!isDevUI) {
-    void import("@wailsio/runtime").then(({ Events }) => Events.On(name, (e) => listener(e.data)));
-    return;
+    const off = import("@wailsio/runtime").then(({ Events }) => Events.On(name, (e) => listener(e.data)));
+    return () => void off.then((f) => f());
   }
   listeners.set(name, [...(listeners.get(name) ?? []), listener]);
   if (!events) {
@@ -52,14 +53,17 @@ export function on(name: string, listener: Listener): void {
       for (const l of listeners.get(event) ?? []) l(data);
     };
   }
+  return () => {
+    listeners.set(name, (listeners.get(name) ?? []).filter((l) => l !== listener));
+  };
 }
 
-/** Shows links between the windows in the development UI (the app has the tray). */
+/** Shows links between the pages, unless the page has a window of its own. */
 export function showDevNav(): void {
-  if (!isDevUI) return;
+  if (new URLSearchParams(location.search).has("window")) return;
   const nav = document.createElement("nav");
   nav.className = "dev-nav";
-  nav.innerHTML = '開発用 UI: <a href="/">設定</a> | <a href="/setup.html">セットアップ</a>';
+  nav.innerHTML = '<a href="/">← 戻る</a> | <a href="/settings.html">VM の設定</a> | <a href="/setup.html">セットアップ</a>';
   document.body.prepend(nav);
 }
 
@@ -73,4 +77,13 @@ export function showNotices(): void {
     box.title = "クリックで閉じる";
     document.querySelector("main")?.prepend(box);
   });
+}
+
+/** Opens a page in the user's browser. */
+export function openURL(url: string): void {
+  if (isDevUI) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  void import("@wailsio/runtime").then(({ Browser }) => Browser.OpenURL(url));
 }

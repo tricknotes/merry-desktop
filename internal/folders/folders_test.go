@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -69,11 +70,13 @@ func TestWSL(t *testing.T) {
 	distros := []Distro{{Name: "Ubuntu", Running: true}}
 	w := WSL{
 		List: func(context.Context) ([]Distro, error) { return distros, nil },
-		Run: func(ctx context.Context, distro string, args ...string) (string, error) {
+		Run: func(ctx context.Context, distro, script string, args ...string) (string, error) {
 			if distro != "Ubuntu" {
 				return "", errors.New("must not be asked")
 			}
-			out, err := exec.CommandContext(ctx, args[0], args[1:]...).Output()
+			cmd := exec.CommandContext(ctx, "sh", append([]string{"-s", "--"}, args...)...)
+			cmd.Stdin = strings.NewReader(script)
+			out, err := cmd.Output()
 			return string(out), err
 		},
 	}
