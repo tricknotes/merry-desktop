@@ -9,7 +9,7 @@ GO_DIRS := cmd internal frontend
 # The engine-agent runs inside the engine VM and is embedded into the app.
 AGENT := internal/vm/wsl/assets/engine-agent
 
-.PHONY: all build test lint frontend agent dev tidy clean
+.PHONY: all build test test-engine lint frontend agent dev tidy clean
 
 all: lint test build
 
@@ -28,6 +28,10 @@ test: frontend agent
 	go vet ./cmd/merry-dev/
 	go test ./cmd/merry-dev/
 	$(WINDOWS_ENV) go vet ./...
+
+# Tests against the Docker Engine of this machine. They only touch what they create.
+test-engine:
+	MERRY_TEST_ENGINE=1 go test -count=1 -run TestEngine ./internal/inventory/
 
 lint:
 	shellcheck --shell=sh scripts/phase0/wsl2/*.sh internal/vm/wsl/assets/*.sh

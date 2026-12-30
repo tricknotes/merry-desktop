@@ -1,0 +1,136 @@
+# A made-up shop with 13 services, for trying the app and for its tests.
+# Every service is a small shell command, so it starts fast and needs one image.
+#
+#   docker compose -f examples/shop/compose.yml up -d
+#
+# Two things are broken on purpose: `search` never gets healthy, and `mailer`
+# ends with an error.
+name: ${SHOP_NAME:-shop}
+
+x-service: &service
+  image: alpine:3.22
+  init: true
+  stop_grace_period: 1s
+
+x-healthy: &healthy
+  test: ["CMD", "true"]
+  interval: 1s
+  timeout: 2s
+  retries: 3
+
+services:
+  gateway:
+    <<: *service
+    command: sh -c 'while true; do echo "GET / 200"; sleep 2; done'
+    ports:
+      - "127.0.0.1:${SHOP_PORT:-18080}:8080"
+    networks: [front]
+    depends_on:
+      storefront: { condition: service_healthy }
+      admin: { condition: service_started }
+
+  storefront:
+    <<: *service
+    command: sh -c 'while true; do echo "render product page"; sleep 3; done'
+    healthcheck: *healthy
+    networks: [front, back]
+    depends_on:
+      api: { condition: service_healthy }
+
+  admin:
+    <<: *service
+    command: sleep infinity
+    networks: [front, back]
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *service
+    command: sh -c 'while true; do echo "query products"; echo "slow query" >&2; sleep 2; done'
+    healthcheck: *healthy
+    networks: [back]
+    volumes:
+      - uploads:/uploads
+    depends_on:
+      db: { condition: service_healthy }
+      cache: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *service
+    command: sleep infinity
+    scale: 2
+    networks: [back]
+    volumes:
+      - uploads:/uploads:ro
+    depends_on:
+      queue: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  scheduler:
+    <<: *service
+    command: sleep infinity
+    networks: [back]
+    depends_on: [queue]
+
+  recommend:
+    <<: *service
+    command: sleep infinity
+    networks: [back]
+    depends_on: [search]
+
+  migrate:
+    <<: *service
+    command: sh -c 'echo "applied 42 migrations"'
+    restart: "no"
+    networks: [back]
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    <<: *service
+    command: sleep infinity
+    healthcheck: *healthy
+    networks: [back]
+    volumes:
+      - db-data:/data
+
+  cache:
+    <<: *service
+    command: sleep infinity
+    networks: [back]
+
+  queue:
+    <<: *service
+    command: sleep infinity
+    healthcheck: *healthy
+    networks: [back]
+    volumes:
+      - queue-data:/data
+
+  search:
+    <<: *service
+    command: sleep infinity
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'index is missing' && exit 1"]
+      interval: 1s
+      timeout: 2s
+      retries: 2
+    networks: [back]
+    volumes:
+      - search-data:/data
+
+  mailer:
+    <<: *service
+    command: sh -c 'echo "cannot reach smtp" >&2; exit 3'
+    networks: [back]
+
+networks:
+  front:
+  back:
+
+volumes:
+  db-data:
+  queue-data:
+  search-data:
+  uploads:

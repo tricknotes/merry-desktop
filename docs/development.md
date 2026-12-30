@@ -32,6 +32,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | --- | --- |
 | `make lint` | シェルスクリプトの shellcheck と `gofmt` |
 | `make test` | `internal/` の単体テスト(Linux、`-race` 付き)と、Windows 向けの `go vet` |
+| `make test-engine` | 手元の Docker Engine を使うテスト。自分で作ったものだけを消す |
 | `make build` | `bin/merry-desktop.exe` を作る |
 | `make tidy` | `go mod tidy`(Windows 向けの依存で) |
 | `make clean` | ビルド結果を消す |
@@ -45,6 +46,10 @@ docker compose run --rm builder make build  # ビルドだけ
 | `cmd/merry-desktop/` | トレイ常駐アプリ(Wails v3)。OS ごとのバックエンドの選択だけを持つ |
 | `cmd/engine-agent/` | VM の中で動く Linux 用の中継。アプリに埋め込み、起動時に VM へ入れる |
 | `internal/core/` | OS に依存しないコア。状態、操作の直列化、セットアップ、リソース、ログイン、診断 |
+| `internal/dockerapi/` | Docker Engine API の小さなクライアント |
+| `internal/endpoint/` | つながるエンジンを探す(context、ソケット、名前付きパイプ、WSL。F-30) |
+| `internal/folders/` | プロジェクトのフォルダの有無と git worktree を調べる(F-35) |
+| `internal/inventory/` | プロジェクトの組み立て、不要なものの判定、操作とログ(F-31〜F-36) |
 | `internal/vm/` | `Backend` インターフェースと、任意の追加機能(セットアップ、リソース、診断など) |
 | `internal/vm/wsl/` | WSL2 の実装(`wsl.exe`、名前付きパイプ、`.wslconfig`、Windows の CLI と PATH) |
 | `internal/vm/stub/` | メモリ上のスタブ(開発とテスト用) |
@@ -150,3 +155,5 @@ docker --context merry-dev-engine ps   # start の間、このディストリの
 
 Go と Node.js の版は `build/dev/Dockerfile` と `build.yml` の両方に書いてあるので、そろえて変える。
 実機での確認は、別のPCで行う。
+
+- `engine` ジョブ: 本物の Docker Engine で、`examples/shop` の状態の判定と、かたづけの判定・削除をテストする
