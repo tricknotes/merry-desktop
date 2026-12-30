@@ -118,13 +118,14 @@ func TestEngineShop(t *testing.T) {
 	if err := m.ActOnProject(context.Background(), name, nil, ActionStop); err != nil {
 		t.Fatal(err)
 	}
-	if p := find(t, m, name); p.Active() {
-		t.Error("containers still run after stop")
-	}
+	// The list of the engine can lag a moment behind the stop it confirmed. A
+	// container that was missed would keep running, and fail this.
+	eventually(t, "all containers are stopped", func() bool { p := find(t, m, name); return p.Name != "" && !p.Active() })
 	if err := m.ActOnProject(context.Background(), name, []string{"db"}, ActionStart); err != nil {
 		t.Fatal(err)
 	}
-	if p := find(t, m, name); !service(t, p, "db").Containers[0].Active() || service(t, p, "api").Containers[0].Active() {
+	eventually(t, "db runs", func() bool { return service(t, find(t, m, name), "db").Containers[0].Active() })
+	if p := find(t, m, name); service(t, p, "api").Containers[0].Active() {
 		t.Error("only db must run")
 	}
 }
