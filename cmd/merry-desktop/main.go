@@ -75,6 +75,7 @@ func main() {
 	}
 	logDir := filepath.Join(cacheDir, appinfo.ID, "logs")
 	logger, logWriter := applog.New()
+	slog.SetDefault(logger)
 	// macOS has no VM of its own (it uses the engine the user has).
 	backend := newBackend()
 	var controller *core.Controller
@@ -108,12 +109,17 @@ func main() {
 		service.BackupDir = filepath.Join(home, appinfo.DisplayName, "volume-backups")
 	}
 
-	notifier := notifications.New()
+	services := []application.Service{application.NewService(service)}
+	var notifier *notifications.NotificationService
+	if controller != nil { // only the VM has something to notify about
+		notifier = notifications.New()
+		services = append(services, application.NewService(notifier))
+	}
 	// A second launch asks for the main window; served once it exists.
 	secondLaunch := make(chan struct{}, 1)
 	app = application.New(application.Options{
 		Name:     appinfo.DisplayName,
-		Services: []application.Service{application.NewService(service), application.NewService(notifier)},
+		Services: services,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(frontend.Dist),
 		},

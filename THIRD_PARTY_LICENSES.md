@@ -17,8 +17,13 @@
 | golang.org/x/sys | v0.49.0 | BSD-3-Clause |
 | Go 標準ライブラリ | 1.27.4 | BSD-3-Clause |
 
-`go.mod` にはほかに macOS / Linux 版でだけ使う間接の依存(coder/websocket、purego、godbus、x/term)があるが、
-Windows 版には入らない。macOS 版を作るとき(フェーズ3)に確認する。
+macOS 版(`CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go list -deps ./cmd/merry-desktop` で集計、2026-12-30)に入るのは、
+Wails v3.1.0(MIT)、golang.org/x/sys v0.49.0 と golang.org/x/term v0.46.0(BSD-3-Clause)、Go 標準ライブラリ。
+
+配布物には、入っている依存のライセンス全文を `THIRD_PARTY_NOTICES.txt` として付ける(`build/package/notices.sh` が作る)。
+
+配布物を作るときだけ使い、配布物に中身が入らないもの: go-winres v0.3.3(0BSD)。
+Windows のインストーラーは NSIS(zlib/libpng ライセンス)で作り、NSIS の起動部分が入る。
 
 ### engine-agent(VM の中で動く Linux 用のプログラム、`cmd/engine-agent`)
 

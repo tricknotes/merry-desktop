@@ -20,12 +20,14 @@ type commandConn struct {
 	out    io.ReadCloser
 	stderr *tailBuffer
 	once   sync.Once
+	reap   sync.Once
+	ended  chan struct{} // closed once the command is gone and stderr is read
 }
 
 func dialCommand(name string, args ...string) (net.Conn, error) {
 	cmd := exec.Command(name, args...)
 	hideWindow(cmd)
-	c := &commandConn{cmd: cmd, stderr: &tailBuffer{}}
+	c := &commandConn{cmd: cmd, stderr: &tailBuffer{}, ended: make(chan struct{})}
 	cmd.Stderr = c.stderr
 	var err error
 	if c.in, err = cmd.StdinPipe(); err != nil {
@@ -43,7 +45,13 @@ func dialCommand(name string, args ...string) (net.Conn, error) {
 func (c *commandConn) Read(p []byte) (int, error) {
 	n, err := c.out.Read(p)
 	if n == 0 && errors.Is(err, io.EOF) {
-		// The command ended: what it printed says why.
+		// The command ended: what it printed says why. Standard output can
+		// reach its end first, so wait for the rest.
+		c.wait()
+		select {
+		case <-c.ended:
+		case <-time.After(time.Second):
+		}
 		if msg := c.stderr.String(); msg != "" {
 			return 0, fmt.Errorf("%s: %s", c.cmd.Args[0], msg)
 		}
@@ -57,9 +65,19 @@ func (c *commandConn) Close() error {
 	c.once.Do(func() {
 		_ = c.in.Close()
 		_ = c.cmd.Process.Kill()
-		go func() { _ = c.cmd.Wait() }()
+		c.wait()
 	})
 	return nil
+}
+
+// wait collects the command in the background.
+func (c *commandConn) wait() {
+	c.reap.Do(func() {
+		go func() {
+			_ = c.cmd.Wait()
+			close(c.ended)
+		}()
+	})
 }
 
 type commandAddr string

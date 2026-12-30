@@ -34,6 +34,9 @@ docker compose run --rm builder make build  # ビルドだけ
 | `make test` | `internal/` の単体テスト(Linux、`-race` 付き)と、Windows 向けの `go vet` |
 | `make test-engine` | 手元の Docker Engine を使うテスト。自分で作ったものだけを消す |
 | `make build` | `bin/merry-desktop.exe` を作る |
+| `make merry` | `merry` コマンド(手元の OS 向け)を `bin/` に作る |
+| `make package` | Windows のインストーラーと zip、`merry` の tar.gz を `dist/` に作る(`makensis` と `zip` が要る) |
+| `make package-macos` | `.app` を入れた dmg を `dist/` に作る(macOS の上だけ) |
 | `make tidy` | `go mod tidy`(Windows 向けの依存で) |
 | `make clean` | ビルド結果を消す |
 
@@ -43,7 +46,9 @@ docker compose run --rm builder make build  # ビルドだけ
 
 | パス | 中身 |
 | --- | --- |
-| `cmd/merry-desktop/` | トレイ常駐アプリ(Wails v3)。OS ごとのバックエンドの選択だけを持つ |
+| `cmd/merry-desktop/` | アプリ本体(Wails v3)。ウィンドウ、トレイ、OS ごとのバックエンドの選択 |
+| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`clean`。F-37) |
+| `build/package/` | 配布物の作成と、CI での起動確認(`smoke.*`) |
 | `cmd/engine-agent/` | VM の中で動く Linux 用の中継。アプリに埋め込み、起動時に VM へ入れる |
 | `internal/core/` | OS に依存しないコア。状態、操作の直列化、セットアップ、リソース、ログイン、診断 |
 | `internal/dockerapi/` | Docker Engine API の小さなクライアント |
@@ -78,8 +83,8 @@ docker compose run --rm builder make build  # ビルドだけ
 
 ## 実機で試すとき
 
-CI の成果物 `windows-binaries` の `merry-desktop.exe` を起動する。VM がまだなければ、セットアップウィンドウが開く(F-10)。
-セットアップは次を順に行う。
+CI の成果物 `packages`(Windows)と `packages-macos`(macOS)に、リリースと同じ配布物が入っている。
+Windows で専用の VM を作るときは、設定からセットアップを開く(F-10)。セットアップは次を順に行う。
 
 1. WSL2 が使えるかの確認(`wsl --status`)
 2. ホストのプロキシ(環境変数、なければ WinINET)と、信頼されたルート証明書の読み取り
@@ -147,7 +152,11 @@ docker --context merry-dev-engine ps   # start の間、このディストリの
 `.github/workflows/build.yml` は、同じ Makefile を、ビルド用イメージと同じ版の Go と Node.js で直接動かす
 (setup-go と setup-node のキャッシュを効かせるため)。
 
-- `build` ジョブ: `make all`(lint、Linux でのテスト、Windows 向けのビルド)。成果物 `windows-binaries` を残す
+- `build` ジョブ: `make all`(lint、Linux でのテスト、Windows 向けのビルド)。`make package` も行い、成果物 `packages` を残す
+- `windows-app` ジョブ: インストーラーで入れて起動し、画面が Go 側とつながること(ログの `window ready`)と、
+  アンインストールでファイルが残らないことを確かめる。画面の写真を成果物に残す
+- `macos` ジョブ: Apple Silicon の macOS でテストし、dmg を作り、そこから入れて起動する(同じ確認)
+- `release` ジョブ: `main` だけ。`VERSION` が `-dev` などの付かない版で、そのリリースがまだなければ作る
 - `windows` ジョブ: Windows で `go test ./internal/...`(名前付きパイプ、レジストリ、証明書ストアのテストを含む)。
   Windows 向けの `go vet` とビルドは `build` ジョブが行う。埋め込むフロントと engine-agent は仮のファイルで代える。
   Go のキャッシュは D: に置き、`actions/cache` で扱う(setup-go のキャッシュより復元がずっと速い)
@@ -157,3 +166,9 @@ Go と Node.js の版は `build/dev/Dockerfile` と `build.yml` の両方に書�
 実機での確認は、別のPCで行う。
 
 - `engine` ジョブ: 本物の Docker Engine で、`examples/shop` の状態の判定と、かたづけの判定・削除をテストする
+
+## リリース
+
+1. `VERSION` を出す版(例 `0.1.0`)にし、`docs/releases/<版>.md` にリリースノートを書いた PR をマージする。
+2. `main` の CI がすべて通ると、`release` ジョブが、そこで試した配布物でタグとリリースを作る。
+3. `VERSION` を次の版の `-dev` に上げる。

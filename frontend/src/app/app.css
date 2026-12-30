@@ -277,6 +277,10 @@ input[type="checkbox"] {
   padding: 5px 12px;
 }
 
+.page > * {
+  flex: none;
+}
+
 /* Pages */
 .page {
   padding: 20px 24px 28px;

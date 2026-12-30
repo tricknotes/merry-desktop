@@ -33,10 +33,63 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: make all
         run: make all
+      - name: make package
+        run: |
+          sudo apt-get install -y -q --no-install-recommends nsis >/dev/null
+          make package
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: windows-binaries
-          path: bin/
+          name: packages
+          path: dist/
+
+  # Installs and starts the released app on Windows, and checks that its window
+  # reaches the Go side.
+  windows-app:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+      - name: Install, start, look, uninstall
+        shell: pwsh
+        run: build/package/windows/smoke.ps1
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: windows-screenshot
+          path: smoke/
+
+  # Tests, builds and starts the app on macOS (Apple Silicon).
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make package-macos
+      - run: go test ./internal/... ./cmd/merry/
+      - name: Install, start, look
+        run: build/package/macos/smoke.sh
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: macos-screenshot
+          path: smoke/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: packages-macos
+          path: dist/
 
   # Tests against a real Docker Engine: the state of a Compose project, and
   # what the cleanup offers and removes (F-32 to F-34).
@@ -89,3 +142,38 @@ jobs:
           echo 'placeholder' | gzip -n > internal/vm/wsl/assets/engine-agent.gz
       - name: go test
         run: go test -v ./internal/...
+
+  # Releases the packages tested above, once per version: when VERSION on main
+  # is a plain version (no "-dev") that has no release yet.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, windows-app, macos, engine, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: version
+        run: |
+          version=$(cat VERSION)
+          case $version in *-*) echo "$version is not released"; exit 0 ;; esac
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version exists"; exit 0; fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.version.outputs.version
+        with:
+          pattern: packages*
+          merge-multiple: true
+          path: dist
+      - name: Create the release
+        if: steps.version.outputs.version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          (cd dist && sha256sum -- * >SHA256SUMS && cat SHA256SUMS)
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" \
+            --title "Merry Desktop $VERSION" --notes-file "docs/releases/$VERSION.md"
