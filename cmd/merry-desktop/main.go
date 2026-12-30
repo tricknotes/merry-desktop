@@ -293,7 +293,13 @@ func singleWindow(app *application.App, opts application.WebviewWindowOptions) f
 			window.Focus()
 			return
 		}
-		w := app.Window.NewWithOptions(opts)
+		o := opts
+		if screen := app.Screen.GetPrimary(); screen != nil && screen.WorkArea.Width > 0 {
+			// Title bar and taskbar must stay in sight on a small screen.
+			o.Width = min(o.Width, screen.WorkArea.Width)
+			o.Height = min(o.Height, screen.WorkArea.Height)
+		}
+		w := app.Window.NewWithOptions(o)
 		w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 			mu.Lock()
 			defer mu.Unlock()
