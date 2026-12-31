@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -300,5 +301,40 @@ func TestStartOrder(t *testing.T) {
 	}
 	if len(got) != 3 || !slices.Equal(got[0], []string{"db", "cache"}) || got[1][0] != "api" || got[2][0] != "web" {
 		t.Errorf("order = %v", got)
+	}
+}
+
+func networks(names ...string) func(*dockerapi.Container, *dockerapi.ContainerDetail) {
+	return func(c *dockerapi.Container, _ *dockerapi.ContainerDetail) {
+		if err := json.Unmarshal([]byte(`{"NetworkSettings":{"Networks":{"`+strings.Join(names, `":{},"`)+`":{}}}}`), c); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func TestBridges(t *testing.T) {
+	var f fake
+	f.container("idp", "web", "running", "Up 1 day", "", networks("idp_default"))
+	f.container("portal", "web", "running", "Up 1 day", "", networks("portal_default", "idp_default")) // joins one: not a bridge
+	f.container("edge", "proxy", "running", "Up 1 day", "", networks("edge_default", "portal_default", "idp_default"))
+	f.container("", "proxy", "exited", "Exited (0) 1 day ago", "", networks("web", "portal_default", "idp_default", "bridge"))
+	for _, p := range []string{"idp", "portal", "edge"} {
+		f.raw.Networks = append(f.raw.Networks, dockerapi.Network{Name: p + "_default", Labels: map[string]string{labelProject: p}})
+	}
+	f.raw.Networks = append(f.raw.Networks, dockerapi.Network{Name: "web"}, dockerapi.Network{Name: "bridge"})
+	snap := Build(f.raw, nil, now)
+	if len(snap.Bridges) != 2 {
+		t.Fatalf("bridges = %+v", snap.Bridges)
+	}
+	for i, want := range []Bridge{{Container: "-proxy-1", Health: Stopped}, {Container: "edge-proxy-1", Project: "edge", Health: OK}} {
+		b := snap.Bridges[i]
+		if b.Container != want.Container || b.Project != want.Project || b.Health != want.Health || !slices.Equal(b.Projects, []string{"idp", "portal"}) {
+			t.Errorf("bridge = %+v", b)
+		}
+	}
+	for _, n := range snap.Networks {
+		if n.Name == "idp_default" && n.UsedBy[len(n.UsedBy)-1] != "idp-web-1" {
+			t.Errorf("its own container hides the others: %v", n.UsedBy)
+		}
 	}
 }

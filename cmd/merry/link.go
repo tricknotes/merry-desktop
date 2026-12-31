@@ -67,6 +67,16 @@ func (a *app) link(ctx context.Context, args []string) error {
 	for _, l := range links {
 		fmt.Fprintf(a.out, "%s → %s\n", l.From, l.To)
 	}
+	snap, err := a.board.Load(ctx)
+	if err != nil {
+		return err
+	}
+	for i, b := range snap.Bridges {
+		if i == 0 {
+			fmt.Fprintln(a.out, "\nプロジェクトをまたぐコンテナ:")
+		}
+		fmt.Fprintf(a.out, "%s  %s: %s\n", marks[b.Health], b.Container, strings.Join(b.Projects, "、"))
+	}
 	return nil
 }
 

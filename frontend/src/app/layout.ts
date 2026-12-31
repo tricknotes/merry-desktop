@@ -16,7 +16,7 @@ export interface Box {
 export interface Line {
   from: string;
   to: string;
-  kind: "started" | "healthy" | "completed" | "mount";
+  kind: "started" | "healthy" | "completed" | "mount" | "network";
   points: { x: number; y: number }[];
 }
 export interface Picture {
@@ -32,6 +32,7 @@ export const VOLUME = { w: 148, h: 34 };
 const KINDS: Record<string, Line["kind"]> = {
   service_healthy: "healthy",
   service_completed_successfully: "completed",
+  network: "network", // of a workspace: joined to the network, not a dependency
 };
 
 export function draw(project: Project, volumes: Volume[], showVolumes: boolean): Picture {

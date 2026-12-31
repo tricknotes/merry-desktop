@@ -150,7 +150,17 @@ export interface Snapshot {
   loose: Container[];
   volumes: Volume[];
   networks: Network[];
+  bridges: Bridge[];
   images: Image[];
+}
+/** A container in the networks of several projects, such as a shared proxy. */
+export interface Bridge {
+  id: string;
+  container: string;
+  project: string;
+  health: Health;
+  status: string;
+  projects: string[];
 }
 export interface Item {
   kind: Kind;
