@@ -11,6 +11,7 @@ import { initIdleStop } from "./idlestop";
 import { initVolumes } from "./volumes";
 import type { Resources, Snapshot, VmStatus } from "./types";
 import "./style.css";
+import "./chart.css";
 
 const STATUS_LABELS: Record<VmStatus, string> = {
   stopped: "停止中",

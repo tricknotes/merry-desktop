@@ -68,6 +68,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | `internal/appinfo/` | アプリ名などの名前 |
 | `internal/appservice/` | 画面から呼ぶメソッド。アプリ(Wails)と開発用 UI(HTTP)で共通 |
 | `internal/devui/` | 開発用 UI の HTTP サーバー(`merry-dev ui`) |
+| `frontend/src/app/growth.ts` | 増え続けるメモリの判定(F-45) |
 | `frontend/` | 設定ウィンドウとセットアップウィンドウ(Vite + TypeScript) |
 
 ## 機能と実装の対応

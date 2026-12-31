@@ -9,6 +9,7 @@ import { Logs } from "./logs";
 import { RemoveProjectDialog } from "./remove";
 import { Empty, FolderLine, Ports, Spinner, State, StateMark, useBusy } from "./ui";
 import { Shell } from "./shell";
+import { growing, lastOf, samplesOf, Sparkline, UsageCharts, useUsage } from "./usage";
 import { upCommand } from "./format";
 import { go } from "./route";
 
@@ -40,6 +41,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
     clear();
   }, [name]);
   const env = useEnv(name, !!project && project.services.length > 0);
+  useUsage(project);
   if (!project) {
     return (
       <Empty title={`${name} はありません`}>
@@ -107,6 +109,12 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           <a href={`#/project/${encodeURIComponent(name)}/env`}>値の取り出し方を決める</a>
         </p>
       )}
+      {current !== "table" &&
+        growing(containers).map((text) => (
+          <p class="note">
+            {text} <a href={`#/project/${encodeURIComponent(name)}/table`}>推移を見る</a>
+          </p>
+        ))}
       {containers.length === 0 ? (
         <Empty title="コンテナがありません">
           <p>
@@ -484,74 +492,76 @@ function VolumePanel({ snap, name, onClose }: { snap: Snapshot; name: string; on
 }
 
 function Table({ project }: { project: Project }) {
-  const running = project.services.flatMap((s) => s.containers).filter((c) => c.state === "running");
-  const [usage, setUsage] = useState<Record<string, { cpuPercent: number; memoryBytes: number }>>({});
-  const key = running.map((c) => c.id).sort().join();
+  const containers = project.services.flatMap((s) => s.containers);
+  const running = containers.filter((c) => c.state === "running");
+  const usage = new Map(running.flatMap((c) => [[c.id, lastOf(c)] as const]));
+  const values = [...usage.values()].filter((u) => u !== undefined);
+  const total = values.reduce((a, u) => ({ cpu: a.cpu + u.cpu, mem: a.mem + u.memory }), { cpu: 0, mem: 0 });
+  const [picked, setPicked] = useState("");
+  // The one that uses most memory first, chosen once it is known.
   useEffect(() => {
-    let stopped = false;
-    let timer = 0;
-    const read = async () => {
-      try {
-        const u = running.length > 0 ? await api.usages(running.map((c) => c.id)) : {};
-        if (!stopped) setUsage(u);
-      } catch {
-        // The numbers are extra; the connection state is shown elsewhere.
-      }
-      if (!stopped) timer = window.setTimeout(read, 3000);
-    };
-    void read();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [key]);
-  const total = Object.values(usage).reduce((a, u) => ({ cpu: a.cpu + u.cpuPercent, mem: a.mem + u.memoryBytes }), { cpu: 0, mem: 0 });
+    if (picked || values.length === 0) return;
+    const of = (s: Service) => s.containers.reduce((n, c) => n + (usage.get(c.id)?.memory ?? 0), 0);
+    setPicked([...project.services].sort((a, b) => of(b) - of(a))[0].name);
+  });
+  const shown = project.services.find((s) => s.name === picked);
   return (
-    <div class="scroll">
-      <table class="list">
-        <thead>
-          <tr>
-            <th>サービス</th>
-            <th>状態</th>
-            <th>イメージ</th>
-            <th>ポート</th>
-            <th class="num">CPU</th>
-            <th class="num">メモリ</th>
-          </tr>
-        </thead>
-        <tbody>
-          {project.services.flatMap((s) =>
-            s.containers.map((c, i) => (
-              <tr>
-                <td>
-                  {i === 0 && <b>{s.name}</b>}
-                  {s.containers.length > 1 && <small> {c.name}</small>}
-                </td>
-                <td>
-                  <StateMark health={s.containers.length > 1 ? c.health : s.health} /> <small>{c.reason || c.status}</small>
-                </td>
-                <td>
-                  <code>{shortImage(c.image)}</code>
-                </td>
-                <td>
-                  <Ports ports={c.ports} />
-                </td>
-                <td class="num">{usage[c.id] ? `${usage[c.id].cpuPercent.toFixed(1)}%` : ""}</td>
-                <td class="num">{usage[c.id] ? bytes(usage[c.id].memoryBytes) : ""}</td>
-              </tr>
-            )),
-          )}
-        </tbody>
-        {running.length > 1 && total.mem > 0 && (
-          <tfoot>
+    <>
+      <div class="scroll">
+        <table class="list">
+          <thead>
             <tr>
-              <td colSpan={4}>合計(CPU は 100% が 1 コア分)</td>
-              <td class="num">{total.cpu.toFixed(1)}%</td>
-              <td class="num">{bytes(total.mem)}</td>
+              <th>サービス</th>
+              <th>状態</th>
+              <th>イメージ</th>
+              <th>ポート</th>
+              <th class="num">CPU</th>
+              <th class="num">メモリ</th>
             </tr>
-          </tfoot>
-        )}
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {project.services.flatMap((s) =>
+              s.containers.map((c, i) => (
+                <tr class={s.name === picked ? "picked" : undefined}>
+                  <td>
+                    {i === 0 && (
+                      <button type="button" class="link" aria-pressed={s.name === picked} title="推移を見る" onClick={() => setPicked(s.name)}>
+                        <b>{s.name}</b>
+                      </button>
+                    )}
+                    {s.containers.length > 1 && <small> {c.name}</small>}
+                  </td>
+                  <td>
+                    <StateMark health={s.containers.length > 1 ? c.health : s.health} /> <small>{c.reason || c.status}</small>
+                  </td>
+                  <td>
+                    <code>{shortImage(c.image)}</code>
+                  </td>
+                  <td>
+                    <Ports ports={c.ports} />
+                  </td>
+                  <td class="num">
+                    <Sparkline samples={samplesOf(c)} of="cpu" /> <span class="value">{usage.get(c.id) && `${usage.get(c.id)!.cpu.toFixed(1)}%`}</span>
+                  </td>
+                  <td class="num">
+                    <Sparkline samples={samplesOf(c)} of="memory" /> <span class="value">{usage.get(c.id) && bytes(usage.get(c.id)!.memory)}</span>
+                  </td>
+                </tr>
+              )),
+            )}
+          </tbody>
+          {running.length > 1 && total.mem > 0 && (
+            <tfoot>
+              <tr>
+                <td colSpan={4}>合計(CPU は 100% が 1 コア分)</td>
+                <td class="num">{total.cpu.toFixed(1)}%</td>
+                <td class="num">{bytes(total.mem)}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      {shown && <UsageCharts name={shown.name} containers={shown.containers.filter((c) => samplesOf(c).length > 0 || c.state === "running")} />}
+    </>
   );
 }
