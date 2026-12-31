@@ -97,6 +97,25 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
   return { boxes: [...boxes.values()], lines, width: size.width || 0, height: size.height || 0 };
 }
 
+/**
+ * The services without a container that nothing with one needs, directly or
+ * not. They are mostly of other profiles, and not a problem.
+ */
+export function spare(services: Service[]): Set<string> {
+  const byName = new Map(services.map((s) => [s.name, s]));
+  const needed = new Set<string>();
+  const queue = services.filter((s) => !s.absent);
+  while (queue.length > 0) {
+    for (const d of queue.pop()!.dependsOn) {
+      const s = byName.get(d.service);
+      if (!s?.absent || needed.has(s.name)) continue;
+      needed.add(s.name);
+      queue.push(s);
+    }
+  }
+  return new Set(services.filter((s) => s.absent && !needed.has(s.name)).map((s) => s.name));
+}
+
 /** Everything the box needs or that needs it, directly or not. */
 export function related(lines: Line[], id: string): Set<string> {
   const out = new Set([id]);
