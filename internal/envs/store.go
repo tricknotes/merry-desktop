@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
+
+	"github.com/tricknotes/merry-desktop/internal/atomicfile"
 )
 
 // Config is what the user chose for one project.
@@ -97,9 +99,5 @@ func (s *Store) Update(key string, change func(*Config)) error {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o755); err != nil {
 		return err
 	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Path)
+	return atomicfile.Write(s.Path, data)
 }

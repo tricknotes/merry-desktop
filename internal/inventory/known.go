@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/atomicfile"
 )
 
 // Known is what the app remembers about a Compose project (F-35). Only
@@ -110,11 +112,7 @@ func (s *KnownStore) Remember(engine string, seen map[string]Known, now time.Tim
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Path)
+	return atomicfile.Write(s.Path, data)
 }
 
 func union(a, b []string) []string {

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/vm"
+
+	"github.com/tricknotes/merry-desktop/internal/atomicfile"
 )
 
 // Settings is what the user configured.
@@ -90,9 +92,5 @@ func (s *Store) Update(change func(*Settings)) (Settings, error) {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o755); err != nil {
 		return cur, err
 	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return cur, err
-	}
-	return cur, os.Rename(tmp, s.Path)
+	return cur, atomicfile.Write(s.Path, data)
 }
