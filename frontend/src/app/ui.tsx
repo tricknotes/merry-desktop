@@ -2,7 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Folder, Health, Port, Project } from "./api";
-import { HEALTH_LABEL, portURL, publicPorts, shortDir } from "./format";
+import { HEALTH_LABEL, UNCHECKED_LABEL, portURL, publicPorts, shortDir } from "./format";
 import { openURL } from "../native";
 
 const GLYPH: Record<Health, string> = {
@@ -24,11 +24,11 @@ export function StateMark({ health, size = 16 }: { health: Health; size?: number
   );
 }
 
-export function State({ health }: { health: Health }) {
+export function State({ health, unchecked }: { health: Health; unchecked?: boolean }) {
   return (
     <span class={`state ${health}`}>
       <StateMark health={health} />
-      {HEALTH_LABEL[health]}
+      {unchecked && health === "ok" ? UNCHECKED_LABEL : HEALTH_LABEL[health]}
     </span>
   );
 }

@@ -50,6 +50,7 @@ export interface Container {
   status: string;
   health: Health;
   reason: string;
+  unchecked: boolean;
   output: string;
   oneOff: boolean;
   exitCode: number;
@@ -79,6 +80,10 @@ export interface Service {
   name: string;
   health: Health;
   reason: string;
+  /** It runs, but nothing is known about the program inside. */
+  unchecked: boolean;
+  /** The ports it usually listens on, if all are closed. */
+  closedPorts: number[];
   conflict: Conflict | null;
   image: string;
   containers: Container[];
@@ -290,6 +295,7 @@ export const api = {
   setEnvSource: (project: string, name: string, source: { command?: string; optional?: boolean }) =>
     call<{ ok: boolean; unknown: boolean; message: string }>("SetEnvSource", project, name, source),
   setEnvWith: (project: string, command: string) => call<void>("SetEnvWith", project, command),
+  forgetPorts: (project: string, service: string) => call<void>("ForgetPorts", project, service),
   upProject: (project: string) => call<void>("UpProject", project),
   rebuildService: (project: string, service: string, freshVolumes: boolean) => call<void>("RebuildService", project, service, freshVolumes),
   /** The bytes of a shell are base64, as Go writes []byte. */

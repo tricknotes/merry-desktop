@@ -1,7 +1,7 @@
 // The picture of a project (F-32).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Project, Volume } from "./api";
-import { HEALTH_LABEL, publicPorts, shortImage } from "./format";
+import { HEALTH_LABEL, UNCHECKED_LABEL, publicPorts, shortImage } from "./format";
 import { draw, path, related, spare, type Box } from "./layout";
 import { StateMark } from "./ui";
 
@@ -199,12 +199,13 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
                   </g>
                 );
               }
+              const state = s.unchecked && s.health === "ok" ? UNCHECKED_LABEL : HEALTH_LABEL[s.health];
               const count = s.containers.filter((c) => !c.oneOff).length;
               const ports = publicPorts(s.ports).map((p) => `:${p.public}`);
               const sub = props.sub ? (props.sub[s.name] ?? "") : ports.length > 0 ? ports.join(" ") : shortImage(s.image);
               return (
-                <g {...common} class={`${cls} ${s.health}`} aria-label={`${s.name}: ${HEALTH_LABEL[s.health]} ${s.reason}`}>
-                  <title>{[`${s.name}: ${HEALTH_LABEL[s.health]}`, s.reason, s.image].filter(Boolean).join("\n")}</title>
+                <g {...common} class={`${cls} ${s.health}`} aria-label={`${s.name}: ${state} ${s.reason}`}>
+                  <title>{[`${s.name}: ${state}`, s.reason, s.image].filter(Boolean).join("\n")}</title>
                   <rect width={b.w} height={b.h} rx="8" />
                   <rect class="bar" width="5" height={b.h - 16} x="0" y="8" rx="2.5" />
                   <g transform="translate(14 13)">

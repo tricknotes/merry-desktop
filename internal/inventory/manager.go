@@ -30,6 +30,8 @@ type Manager struct {
 	Known    *KnownStore
 	// Links are the needs between projects. nil: there are none.
 	Links *LinkStore
+	// Ports are those that containers usually listen on. nil: nobody looks.
+	Ports *PortStore
 	// Snapshots keeps copies of volumes. nil: they cannot be saved.
 	Snapshots *snapshots.Store
 	Log       *slog.Logger
@@ -227,6 +229,7 @@ func (m *Manager) Load(ctx context.Context) (Snapshot, error) {
 		if err != nil {
 			return err
 		}
+		raw.listening = m.listening(ctx, c, raw)
 		snap = m.build(ctx, c, raw)
 		return nil
 	})

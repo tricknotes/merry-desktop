@@ -96,6 +96,13 @@ func (s *Service) CleanupPlan() (inventory.Plan, error) {
 	return s.Board.Cleanup(context.Background())
 }
 
+// ForgetPorts stops expecting that a service listens on its usual ports (F-32).
+func (s *Service) ForgetPorts(project, service string) error {
+	err := s.Board.ForgetPorts(context.Background(), project, service)
+	s.emit(EventBoard, nil)
+	return err
+}
+
 // ProjectItems lists everything of one project, to remove it (F-34).
 func (s *Service) ProjectItems(name string) (inventory.Group, error) {
 	return s.Board.ProjectItems(context.Background(), name)
