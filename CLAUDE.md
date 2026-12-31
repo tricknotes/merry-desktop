@@ -12,7 +12,7 @@ Docker / Docker Compose の状態を図で見せ、不要なリソースを数�
 
 ## 現在地
 
-`REQUIREMENTS.md` 4.0 章(F-30〜F-43)と macOS 版まで実装し、1.0.0 相当の中身を、試用のために 0.1.0 として出す。
+`REQUIREMENTS.md` 4.0 章(F-30〜F-44)と macOS 版まで実装し、1.0.0 相当の中身を、試用のために 0.1.0 として出す。
 次は、試用で困った点を直す。リリースの手順は `docs/development.md`。
 Windows の専用 VM の機能(F-01〜F-06、F-10〜F-12、F-14 など)は実装済み。F-13 と F-15 は 1.0.0 のあと。
 技術検証の記録は `docs/phase0-*.md`。ビルドは `docs/development.md`。

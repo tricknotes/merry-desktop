@@ -1243,3 +1243,23 @@ dialog progress {
   display: block;
   color: var(--muted);
 }
+.data {
+  display: grid;
+  gap: 22px;
+}
+.data section {
+  display: grid;
+  gap: 10px;
+}
+.data details ul {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+#save {
+  display: grid;
+  gap: 10px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+}

@@ -204,6 +204,31 @@ export interface EnvView {
   commands: string[];
 }
 
+/** The data of a project that can be saved (F-44). */
+export interface DataVolume {
+  name: string;
+  short: string;
+  services: string[];
+  image: string;
+}
+export interface SavedSnapshot {
+  id: string;
+  name: string;
+  created: string;
+  project: string;
+  dir: string;
+  auto: boolean;
+  size: number;
+  volumes: { short: string; image: string; size: number }[];
+  warnings: string[];
+  usable: boolean;
+}
+export interface ProjectData {
+  volumes: DataVolume[];
+  others: Mount[];
+  snapshots: SavedSnapshot[];
+}
+
 export const api = {
   app: () => call<App>("App"),
   engine: () => call<Engine>("Engine"),
@@ -232,6 +257,10 @@ export const api = {
   writeShell: (id: string, data: string) => call<void>("WriteShell", id, data),
   resizeShell: (id: string, cols: number, rows: number) => call<void>("ResizeShell", id, cols, rows),
   closeShell: (id: string) => call<void>("CloseShell", id),
+  projectData: (project: string) => call<ProjectData>("ProjectData", project),
+  saveSnapshot: (project: string, name: string, volumes: string[]) => call<void>("SaveSnapshot", project, name, volumes),
+  restoreSnapshot: (project: string, id: string) => call<void>("RestoreSnapshot", project, id),
+  removeSnapshot: (project: string, id: string) => call<void>("RemoveSnapshot", project, id),
   linkProjects: (from: string, to: string) => call<void>("LinkProjects", from, to),
   unlinkProjects: (from: string, to: string) => call<void>("UnlinkProjects", from, to),
   startWithNeeds: (project: string) => call<void>("StartWithNeeds", project),

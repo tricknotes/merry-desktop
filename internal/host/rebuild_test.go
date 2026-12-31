@@ -32,7 +32,7 @@ func newEngineProject(t *testing.T, name string, files map[string]string) *engin
 	if os.Getenv("MERRY_TEST_ENGINE") == "" {
 		t.Skip("set MERRY_TEST_ENGINE=1 to use the Docker Engine of this machine")
 	}
-	o := Options{DataDir: t.TempDir()}
+	o := Options{DataDir: t.TempDir(), SnapshotDir: t.TempDir()}
 	e := &engineProject{t: t, name: name, dir: t.TempDir(), board: NewManager(o)}
 	e.starter = Starter{Board: e.board, Envs: NewEnvs(o)}
 	for f, content := range files {

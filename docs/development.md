@@ -47,7 +47,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | パス | 中身 |
 | --- | --- |
 | `cmd/merry-desktop/` | アプリ本体(Wails v3)。ウィンドウ、トレイ、OS ごとのバックエンドの選択 |
-| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`rebuild`、`wait`、`why`、`shell`、`env`、`link`、`clean`。F-37〜F-43) |
+| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`rebuild`、`wait`、`why`、`shell`、`snapshot`、`env`、`link`、`clean`。F-37〜F-44) |
 | `build/package/` | 配布物の作成と、CI での起動確認(`smoke.*`) |
 | `cmd/engine-agent/` | VM の中で動く Linux 用の中継。アプリに埋め込み、起動時に VM へ入れる |
 | `internal/core/` | OS に依存しないコア。状態、操作の直列化、セットアップ、リソース、ログイン、診断 |
@@ -56,6 +56,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | `internal/folders/` | プロジェクトのフォルダの有無と git worktree を調べる(F-35) |
 | `internal/inventory/` | プロジェクトの組み立て、不要なものの判定、操作とログ(F-31〜F-36) |
 | `internal/atomicfile/` | 設定ファイルを一度に置き換える(複数の `merry` が同時に書いても壊れない) |
+| `internal/snapshots/` | 保存したボリュームのファイル(F-44)。エンジンとのやりとりは `internal/inventory/snapshots.go` |
 | `internal/envs/` | 環境変数の一覧と、値を取り出して docker compose に渡すシェルスクリプト(F-38) |
 | `internal/vm/` | `Backend` インターフェースと、任意の追加機能(セットアップ、リソース、診断など) |
 | `internal/vm/wsl/` | WSL2 の実装(`wsl.exe`、名前付きパイプ、`.wslconfig`、Windows の CLI と PATH) |

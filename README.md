@@ -37,6 +37,8 @@ merry rebuild api                 # api だけをビルドし直し、コンテ�
 merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
 merry why                         # 動かないサービスの理由、ログ、足りない環境変数
 merry shell api                   # api のコンテナでシェルを開く
+merry snapshot save 移行前         # ボリュームのデータを保存する
+merry snapshot restore 移行前      # 保存した時点に戻す
 merry link portal idp             # portal は idp を使う、と覚える(merry up で先に起動する)
 merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)
@@ -44,7 +46,7 @@ merry clean -gone -yes            # フォルダがなくなったプロジェ�
 merry clean -project shop -stop   # 使い終わったプロジェクトのもの(-yes で停止して削除)
 ```
 
-`status`、`wait`、`why`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
+`status`、`wait`、`why`、`snapshot`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
 
 ### 環境変数と秘匿値
 
