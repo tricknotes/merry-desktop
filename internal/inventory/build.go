@@ -70,6 +70,7 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 	depends := map[string]map[string][]Dependency{}
 	hostNetwork := map[string]bool{}
 	projectOf := map[string]string{} // of a container
+	bridges := map[string]bool{}     // names of containers
 	owner := map[string]string{}     // the project of a network
 	for _, n := range raw.Networks {
 		owner[n.Name] = n.Labels[labelProject]
@@ -84,6 +85,7 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		projectOf[c.Name] = c.Project
 		if b, ok := bridge(c, owner); ok {
 			snap.Bridges = append(snap.Bridges, b)
+			bridges[c.Name] = true
 		}
 		imageUsers[rc.ImageID] = append(imageUsers[rc.ImageID], c.Name)
 		for _, m := range c.Mounts {
@@ -155,10 +157,18 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		if net.Short == "" {
 			net.Short = n.Name
 		}
-		// Those from outside come first: they are the surprise.
-		sort.SliceStable(net.UsedBy, func(i, j int) bool {
-			return projectOf[net.UsedBy[i]] != net.Project && projectOf[net.UsedBy[j]] == net.Project
-		})
+		// The list shows only the first few. What connects this project with
+		// others comes first, then the containers of others.
+		order := func(name string) int {
+			switch {
+			case bridges[name]:
+				return 0
+			case projectOf[name] != net.Project:
+				return 1
+			}
+			return 2
+		}
+		sort.SliceStable(net.UsedBy, func(i, j int) bool { return order(net.UsedBy[i]) < order(net.UsedBy[j]) })
 		if net.Project != "" {
 			p := project(net.Project)
 			p.Networks = append(p.Networks, net.Name)
