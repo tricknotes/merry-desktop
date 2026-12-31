@@ -13,6 +13,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/endpoint"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/snapshots"
 )
 
 // Manager holds the connection to one engine and works on what is in it.
@@ -29,13 +30,16 @@ type Manager struct {
 	Known    *KnownStore
 	// Links are the needs between projects. nil: there are none.
 	Links *LinkStore
-	Log   *slog.Logger
-	Now   func() time.Time
+	// Snapshots keeps copies of volumes. nil: they cannot be saved.
+	Snapshots *snapshots.Store
+	Log       *slog.Logger
+	Now       func() time.Time
 
-	connecting sync.Mutex // one search for an engine at a time
-	mu         sync.Mutex
-	preferred  string // endpoint ID the user picked, "" for automatic
-	current    *connection
+	connecting   sync.Mutex // one search for an engine at a time
+	snapshotting sync.Mutex // one copy of volumes at a time
+	mu           sync.Mutex
+	preferred    string // endpoint ID the user picked, "" for automatic
+	current      *connection
 }
 
 type connection struct {

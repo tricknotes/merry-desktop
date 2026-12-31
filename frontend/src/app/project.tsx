@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, type Action, type Holder, type Project, type Service, type Snapshot } from "./api";
 import { ago, bytes, known, publicPorts, unmet, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
+import { Data } from "./data";
 import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
 import { RemoveProjectDialog } from "./remove";
@@ -11,11 +12,12 @@ import { Shell } from "./shell";
 import { upCommand } from "./format";
 import { go } from "./route";
 
-type Tab = "graph" | "logs" | "table" | "env";
+type Tab = "graph" | "logs" | "table" | "data" | "env";
 const TABS: [Tab, string][] = [
   ["graph", "図"],
   ["logs", "ログ"],
   ["table", "表"],
+  ["data", "データ"],
   ["env", "環境変数"],
 ];
 
@@ -137,6 +139,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           )}
           {current === "logs" && <Logs containers={containers} />}
           {current === "table" && <Table project={project} />}
+          {current === "data" && <Data project={project} />}
           {current === "env" && <Env project={project} env={env} />}
           {shell && (
             <Shell key={shell} title={shell} containers={project.services.find((s) => s.name === shell)?.containers ?? []} onClose={() => setShell("")} />

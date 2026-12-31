@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -13,9 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/appinfo"
 	"github.com/tricknotes/merry-desktop/internal/endpoint"
 	"github.com/tricknotes/merry-desktop/internal/folders"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
+	"github.com/tricknotes/merry-desktop/internal/snapshots"
 	"github.com/tricknotes/merry-desktop/internal/vm/wsl"
 )
 
@@ -23,6 +26,9 @@ import (
 type Options struct {
 	// DataDir is where the app remembers the projects.
 	DataDir string
+	// SnapshotDir is where copies of volumes go. "" is the usual folder for
+	// data of an app.
+	SnapshotDir string
 	// OwnVM is the WSL distro of the app's own VM, "" if it has none.
 	OwnVM string
 	// OwnAddress returns the address where that VM serves the docker CLI, ""
@@ -47,6 +53,12 @@ func NewManager(o Options) *inventory.Manager {
 		Links: &inventory.LinkStore{Path: filepath.Join(o.DataDir, "links.json")},
 		Log:   o.Log,
 	}
+	if o.SnapshotDir == "" {
+		o.SnapshotDir = snapshotDir()
+	}
+	if o.SnapshotDir != "" {
+		m.Snapshots = &snapshots.Store{Dir: o.SnapshotDir}
+	}
 	m.Declared = (&composeReader{wsl: w}).declared
 	m.Places = func(ctx context.Context) *inventory.Places {
 		if runtime.GOOS == "windows" {
@@ -56,6 +68,27 @@ func NewManager(o Options) *inventory.Manager {
 		return &inventory.Places{Dirs: dirs, Complete: complete}
 	}
 	return m
+}
+
+// snapshotDir is for big files: not in a roaming profile, nor among settings.
+func snapshotDir() string {
+	var base string
+	var err error
+	switch runtime.GOOS {
+	case "windows":
+		base, err = os.UserCacheDir() // %LOCALAPPDATA%
+	case "darwin":
+		base, err = os.UserConfigDir() // Application Support
+	default:
+		if base = os.Getenv("XDG_DATA_HOME"); !filepath.IsAbs(base) {
+			base, err = os.UserHomeDir()
+			base = filepath.Join(base, ".local", "share")
+		}
+	}
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, appinfo.ID, "snapshots")
 }
 
 // wsl reaches the WSL distros of this machine, nil if it has none.

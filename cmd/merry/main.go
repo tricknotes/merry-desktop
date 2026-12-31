@@ -31,6 +31,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   wait     準備が終わるまで待つ。失敗が確かになったら、理由を表示して終わる
   why      動かないサービスの理由を、ログや足りない環境変数とともに表示する
   shell    コンテナの中でシェルかコマンドを動かす
+  snapshot ボリュームのデータを保存し、その時点に戻す
   env      環境変数の一覧と、値の取り出し方の設定
   link     別のリポジトリのプロジェクトを使うことを覚え、先に起動する
   clean    不要なものを表示し、-yes をつけると削除する
@@ -44,6 +45,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry shell api                   api のコンテナでシェルを開く
   merry shell db -- psql -U postgres
                                     db のコンテナでコマンドを動かす
+  merry snapshot save 移行前        ボリュームのデータを保存する(merry snapshot restore 移行前 で戻す)
   merry env set DB_PASSWORD 'pass show shop/db'
                                     値を出すコマンドを決める(値は保存しない)
   merry link portal idp             portal の merry up で、先に idp を起動する
@@ -51,7 +53,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry clean -gone -yes            フォルダがなくなったプロジェクトのものだけを消す
   merry clean -project shop -stop   shop のコンテナやボリュームを表示する(-yes で停止して削除)
 
-オプションは merry <コマンド> -h で表示します。status、wait、why、env、link、clean は -json で JSON を出力します。
+オプションは merry <コマンド> -h で表示します。status、wait、why、snapshot、env、link、clean は -json で JSON を出力します。
 wait と why は、プロジェクト名を省くと、いまのフォルダのものを使います。
 wait の終了コードは、準備ができたら 0、失敗したら 1、時間切れなら 124 です。
 `
@@ -120,6 +122,8 @@ func run(args []string) error {
 		return a.why(ctx, args)
 	case "shell":
 		return a.shell(ctx, args)
+	case "snapshot":
+		return a.snapshot(ctx, args)
 	case "env":
 		return a.env(ctx, args)
 	case "link":
