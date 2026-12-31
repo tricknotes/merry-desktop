@@ -32,7 +32,7 @@ test: frontend agent
 	$(WINDOWS_ENV) go vet ./...
 
 # Tests against the Docker Engine of this machine. They only touch what they create.
-test-engine:
+test-engine: agent
 	MERRY_TEST_ENGINE=1 go test -count=1 -run TestEngine ./internal/inventory/ ./internal/host/
 
 lint:
