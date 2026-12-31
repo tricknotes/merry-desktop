@@ -1,6 +1,6 @@
 // One project: the picture, its logs and a table (F-32, F-33).
 import { useEffect, useState } from "preact/hooks";
-import { api, type Action, type Project, type Service, type Snapshot } from "./api";
+import { api, type Action, type Holder, type Project, type Service, type Snapshot } from "./api";
 import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
 import { Env, useEnv } from "./env";
@@ -86,6 +86,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {error}
         </p>
       )}
+      <Conflicts project={project} busy={busy} run={run} />
       <Problems project={project} onSelect={(s) => (go(`#/project/${encodeURIComponent(name)}`), setSelected(`s:${s}`))} />
       {missing.length > 0 && current !== "env" && containers.length > 0 && (
         <p class="note">
@@ -132,9 +133,46 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   );
 }
 
+/** Who has the ports and names this project needs, and the way out (F-40). */
+function Conflicts({ project, busy, run }: { project: Project; busy: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
+  const found = project.services.filter((s) => s.conflict && (s.health === "failed" || s.absent));
+  // One button frees everything: a second one would find the next conflict.
+  const holders = new Map(found.flatMap((s) => (s.conflict?.port && s.conflict.holder ? [[s.conflict.holder.id, s.conflict.holder] as const] : [])));
+  const label = (h: Holder) => (h.project ? `${h.project} の ${h.service}` : h.name);
+  const names = [...new Set([...holders.values()].map(label))];
+  const free = async () => {
+    for (const id of holders.keys()) await api.actOnContainer(id, "stop");
+    await api.actOnProject(project.name, [], "start");
+  };
+  if (found.length === 0) return null;
+  return (
+    <section class="note conflicts" aria-label="ぶつかっているもの">
+      <ul>
+        {found.map((s) => (
+          <li>
+            <b>{s.name}</b> {s.reason}
+            {s.conflict?.holder?.project && (
+              <>
+                {" "}
+                <a href={`#/project/${encodeURIComponent(s.conflict.holder.project)}`}>{s.conflict.holder.project} を開く</a>
+              </>
+            )}
+            {s.conflict?.name && <small>名前を空けるには、そのコンテナを削除するか、Compose ファイルの container_name を変えます。</small>}
+          </li>
+        ))}
+      </ul>
+      {holders.size > 0 && (
+        <button type="button" disabled={busy} onClick={() => void run(free)}>
+          {busy ? "実行中…" : `${names.join("、")} を止めて、${project.name} を起動`}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** What is broken, why, and what it takes down with it. */
 function Problems({ project, onSelect }: { project: Project; onSelect: (service: string) => void }) {
-  const failed = project.services.filter((s) => s.health === "failed");
+  const failed = project.services.filter((s) => s.health === "failed" && !s.conflict);
   if (failed.length === 0) return null;
   // A cause first: services that fail because of another one come after it.
   failed.sort((a, b) => a.blockedBy.length - b.blockedBy.length);
@@ -307,6 +345,7 @@ function AbsentPanel({ project, service: s, onSelect, onClose }: { project: Proj
           ×
         </button>
       </header>
+      {s.conflict && <p class="note">{s.reason}</p>}
       <p>Compose ファイルにありますが、コンテナはまだ作られていません。作るには、ターミナルで次を実行します。</p>
       <pre class="command">{command}</pre>
       <div class="actions">

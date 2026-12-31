@@ -56,6 +56,9 @@ func Checks(p Project) []Check {
 					continue
 				}
 				c.Progress, c.Reason = Broken, fmt.Sprintf("コンテナがありません(%s が必要としています)", strings.Join(neededBy, ", "))
+				if s.Conflict != nil {
+					c.Reason = s.Conflict.Reason()
+				}
 			}
 			for _, ctr := range s.Containers {
 				if ctr.OneOff {

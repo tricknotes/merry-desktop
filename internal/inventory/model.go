@@ -70,7 +70,9 @@ type Service struct {
 	Name   string `json:"name"`
 	Health Health `json:"health"`
 	// Reason explains a state that is not OK, for people.
-	Reason     string      `json:"reason"`
+	Reason string `json:"reason"`
+	// Conflict: another container or program has the port or name it needs.
+	Conflict   *Conflict   `json:"conflict"`
 	Image      string      `json:"image"`
 	Containers []Container `json:"containers"`
 	// Absent: the Compose file has the service, but it has no container.
@@ -118,6 +120,8 @@ type Container struct {
 	Mounts   []Mount   `json:"mounts"`
 	Networks []string  `json:"networks"`
 	Tty      bool      `json:"tty"`
+
+	conflict *Conflict
 }
 
 // Active reports whether the container has a running process.

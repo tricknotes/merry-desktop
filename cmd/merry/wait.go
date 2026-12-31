@@ -31,6 +31,8 @@ type report struct {
 	Services []finding          `json:"services"`
 	// Absent are the services without a container, whether needed or not.
 	Absent []string `json:"absent"`
+	// Conflicts are ports and container names that something else has (F-40).
+	Conflicts []inventory.Conflict `json:"conflicts"`
 	// Missing are the environment variables without a value.
 	Missing []envs.Variable `json:"missingVariables"`
 	// EnvError says why the variables are not known, if so.
@@ -137,7 +139,7 @@ func (a *app) wait(ctx context.Context, args []string) error {
 		checks := inventory.Checks(p)
 		result := w.Next(checks, time.Now())
 		if result != inventory.Waiting || !time.Now().Before(end) {
-			r := report{Project: p.Name, Dir: p.Dir, Result: result, Absent: absent(p)}
+			r := report{Project: p.Name, Dir: p.Dir, Result: result, Absent: absent(p), Conflicts: conflicts(p)}
 			if result != inventory.Ready {
 				a.explain(ctx, &r, p, checks, *tail)
 			} else {
@@ -178,7 +180,7 @@ func (a *app) why(ctx context.Context, args []string) error {
 		return err
 	}
 	checks := inventory.Checks(p)
-	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready, Absent: absent(p)}
+	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready, Absent: absent(p), Conflicts: conflicts(p)}
 	for _, c := range checks {
 		if c.Progress == inventory.Broken || c.Progress == inventory.Trouble {
 			r.Result = inventory.Broken
@@ -190,6 +192,10 @@ func (a *app) why(ctx context.Context, args []string) error {
 	}
 	a.explain(ctx, &r, p, checks, *tail)
 	return a.print(r, *asJSON)
+}
+
+func conflicts(p inventory.Project) []inventory.Conflict {
+	return append([]inventory.Conflict{}, p.Conflicts()...)
 }
 
 func absent(p inventory.Project) []string {
@@ -304,6 +310,11 @@ func printReport(out io.Writer, r report) {
 	}
 	if len(r.Absent) > 0 {
 		fmt.Fprintf(out, "\n未作成: %s\n", strings.Join(r.Absent, ", "))
+	}
+	for _, c := range r.Conflicts {
+		if c.Name != "" { // a port is the reason of its service
+			fmt.Fprintf(out, "    %s\n", c.Reason())
+		}
 	}
 	if len(r.Missing) > 0 {
 		fmt.Fprintln(out, "\n値のない環境変数(merry env で、値の取り出し方を決められます):")

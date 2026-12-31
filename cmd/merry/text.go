@@ -59,7 +59,11 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 		var absent []string
 		for _, s := range p.Services {
 			if s.Absent {
-				absent = append(absent, s.Name)
+				note := s.Name
+				if s.Conflict != nil {
+					note += "(" + s.Conflict.Reason() + ")"
+				}
+				absent = append(absent, note)
 				continue
 			}
 			if !all && (s.Health == inventory.OK || s.Health == inventory.Done || p.Health == inventory.Stopped) {
