@@ -99,13 +99,30 @@ func (s Starter) compose(ctx context.Context, p inventory.Project, args []string
 		}
 		name := missingNetwork(err)
 		if name == "" || created[name] {
-			return s.Board.Explain(ctx, err)
+			return s.Board.Explain(ctx, s.hide(ctx, p, err))
 		}
 		if err := s.Board.CreateNetwork(ctx, name); err != nil {
 			return fmt.Errorf("ネットワーク %s を作れませんでした: %w", name, err)
 		}
 		created[name] = true
 	}
+}
+
+// hideTimeout is for reading the build history, after ctx may have ended.
+const hideTimeout = 20 * time.Second
+
+// hide hides the credentials that a failed build wrote.
+func (s Starter) hide(ctx context.Context, p inventory.Project, err error) error {
+	if err == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), hideTimeout)
+	defer cancel()
+	said := err.Error()
+	if hidden := NewHistory(s.Board).Hide(ctx, p.Name, p.Dir, said); hidden != said {
+		return errors.New(hidden)
+	}
+	return err
 }
 
 var (

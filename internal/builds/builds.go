@@ -139,6 +139,29 @@ func (r record) of(project, dir string) bool {
 
 // List returns the builds of a project, the newest first.
 func (h *History) List(ctx context.Context, project, dir string) ([]Build, error) {
+	records, err := h.records(ctx, project, dir)
+	if err != nil {
+		return nil, err
+	}
+	builds := []Build{}
+	for _, r := range records {
+		builds = append(builds, r.build())
+	}
+	return builds, ctx.Err()
+}
+
+// Hide hides credentials in what docker compose wrote when it built images of
+// a project. Without a history, only what looks like a credential is hidden.
+func (h *History) Hide(ctx context.Context, project, dir, text string) string {
+	records, _ := h.records(ctx, project, dir)
+	var all record
+	for _, r := range records {
+		all.BuildArgs = append(all.BuildArgs, r.BuildArgs...)
+	}
+	return all.masker()(text)
+}
+
+func (h *History) records(ctx context.Context, project, dir string) ([]record, error) {
 	out, err := h.Docker(ctx, "buildx", "history", "ls", "--format", "json", "--no-trunc")
 	if errors.Is(err, exec.ErrNotFound) {
 		return nil, errors.New("docker コマンドが見つからないので、ビルドの履歴を読めません")
@@ -176,13 +199,7 @@ func (h *History) List(ctx context.Context, project, dir string) ([]Build, error
 		})
 	}
 	wg.Wait()
-	builds := []Build{}
-	for _, r := range records {
-		if r.Ref != "" && r.of(project, dir) {
-			builds = append(builds, r.build())
-		}
-	}
-	return builds, ctx.Err()
+	return slices.DeleteFunc(records, func(r record) bool { return r.Ref == "" || !r.of(project, dir) }), nil
 }
 
 func (h *History) inspect(ctx context.Context, ref string) (record, error) {

@@ -44,3 +44,24 @@ func TestEngineBuilds(t *testing.T) {
 		t.Errorf("steps: %+v, %v", steps, err)
 	}
 }
+
+func TestEngineBuildFailureHidesSecrets(t *testing.T) {
+	const token = "canary-value-12345"
+	e := newEngineProject(t, "merry-test-secret", map[string]string{
+		"Dockerfile":  "FROM alpine:3.22\n",
+		"compose.yml": "services:\n  app: {build: {context: ., args: {SHOP_TOKEN: " + token + "}}, command: sleep 600, init: true}\n",
+	})
+	e.compose("up", "-d", "--build")
+	// BuildKit writes the address, with the value in it, in the error.
+	e.write("Dockerfile", "FROM alpine:3.22\nARG SHOP_TOKEN\nADD http://registry.invalid/$SHOP_TOKEN/pkg /pkg\n")
+	err := e.starter.Rebuild(context.Background(), e.load(), "app", false)
+	if err == nil {
+		t.Fatal("the build did not fail")
+	}
+	if _, herr := NewHistory(e.board).List(context.Background(), e.name, e.dir); herr == builds.ErrNoHistory {
+		t.Skip(herr)
+	}
+	if said := err.Error(); strings.Contains(said, token) || !strings.Contains(said, "registry.invalid/xxxxx/pkg") {
+		t.Errorf("the failure says:\n%s", said)
+	}
+}
