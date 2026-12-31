@@ -38,7 +38,7 @@ const KINDS: Record<string, Line["kind"]> = {
 
 export function draw(project: Project, volumes: Volume[], showVolumes: boolean): Picture {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 52, marginx: 16, marginy: 16 });
+  g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 52 });
   g.setDefaultEdgeLabel(() => ({}));
   const boxes = new Map<string, Box>();
   const lines: Line[] = [];
@@ -93,8 +93,25 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
     const end = { x: b.x - b.w / 2, y: b.y };
     line.points = [start, ...(bends.length > 1 ? bends : []).filter((p) => p.x > start.x + 8 && p.x < end.x - 8), end];
   }
-  const size = g.graph();
-  return { boxes: [...boxes.values()], lines, width: size.width || 0, height: size.height || 0 };
+  return fit([...boxes.values()], lines);
+}
+
+const MARGIN = 16;
+
+/** The size that shows all of it. dagre leaves out the bends of the lines, which may go around the boxes. */
+function fit(boxes: Box[], lines: Line[]): Picture {
+  if (boxes.length === 0) return { boxes, lines, width: 0, height: 0 };
+  const points = lines.flatMap((l) => l.points);
+  const xs = [...boxes.flatMap((b) => [b.x - b.w / 2, b.x + b.w / 2]), ...points.map((p) => p.x)];
+  const ys = [...boxes.flatMap((b) => [b.y - b.h / 2, b.y + b.h / 2]), ...points.map((p) => p.y)];
+  const left = Math.min(...xs) - MARGIN;
+  const top = Math.min(...ys) - MARGIN;
+  return {
+    boxes: boxes.map((b) => ({ ...b, x: b.x - left, y: b.y - top })),
+    lines: lines.map((l) => ({ ...l, points: l.points.map((p) => ({ x: p.x - left, y: p.y - top })) })),
+    width: Math.max(...xs) + MARGIN - left,
+    height: Math.max(...ys) + MARGIN - top,
+  };
 }
 
 /**
