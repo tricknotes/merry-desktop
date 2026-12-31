@@ -35,6 +35,11 @@ func TestChecks(t *testing.T) {
 		{"job runs", []Service{{Name: "job", Health: Starting, Containers: []Container{up}}, svc("a", ctr("created", Stopped), on("job", "service_completed_successfully"))}, Waiting},
 		{"needed service ended with 0", []Service{svc("idp", ended), svc("portal", up, on("idp", "service_started"))}, Broken},
 		{"needed service is absent", []Service{{Name: "idp", Absent: true}, svc("portal", up, on("idp", "service_started"))}, Broken},
+		{"stopped with 0, nothing runs", []Service{svc("db", ended)}, Broken},
+		{"stopped with 0, the one that needs it is absent", []Service{{Name: "app", Absent: true, DependsOn: []Dependency{on("db", "service_started")}}, svc("db", ended)}, Broken},
+		{"a job ended, the rest is about to start", []Service{svc("seed", ended), svc("a", ctr("created", Stopped))}, Waiting},
+		{"a job without a dependent ended", []Service{svc("seed", ended), svc("a", up)}, Ready},
+		{"only docker compose run", []Service{{Name: "a", Health: Stopped, Containers: []Container{{State: "exited", Health: Done, OneOff: true}}}}, Broken},
 		{"service of another profile", []Service{{Name: "debug", Absent: true}, svc("a", up)}, Ready},
 	} {
 		if got := Checks(Project{Services: tc.services})[0]; got.Progress != tc.want {

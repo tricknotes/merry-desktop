@@ -88,7 +88,11 @@ func (a *app) project(ctx context.Context, name string) (inventory.Project, erro
 	if err != nil {
 		return inventory.Project{}, err
 	}
-	return choose(snap.Projects, name, dir)
+	p, err := choose(snap.Projects, name, dir)
+	if err == nil && len(p.Containers()) == 0 {
+		err = fmt.Errorf("%s のコンテナがありません。merry up で起動してください", p.Name)
+	}
+	return p, err
 }
 
 // projectArgs parses options before and after an optional project name.

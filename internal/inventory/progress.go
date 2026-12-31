@@ -44,6 +44,7 @@ func worse(a, b Progress) bool {
 // may belong to a profile that is not in use.
 func Checks(p Project) []Check {
 	out := []Check{}
+	down := isDown(p)
 	for _, level := range startOrder(p.Services) {
 		for _, s := range level {
 			neededBy := dependents(p, s.Name)
@@ -59,6 +60,11 @@ func Checks(p Project) []Check {
 					continue
 				}
 				progress, reason := containerProgress(ctr, neededBy)
+				// Stopping a project also ends many services with 0. When nothing
+				// runs, only what others wait on to complete is known to be a job.
+				if down && progress == Ready && !isJob(p, s.Name) {
+					progress, reason = Broken, "止まっています(動いているサービスがありません)"
+				}
 				c.restarts += ctr.Restarts
 				if progress != Ready {
 					c.Containers = append(c.Containers, ctr.ID)
@@ -66,6 +72,9 @@ func Checks(p Project) []Check {
 				if worse(progress, c.Progress) {
 					c.Progress, c.Reason, c.Output = progress, reason, ctr.Output
 				}
+			}
+			if down && !s.Absent && !hasRegular(s) {
+				c.Progress, c.Reason = Broken, s.Reason
 			}
 			if c.Progress == Ready && s.Health == Starting { // a job that runs
 				c.Progress, c.Reason = Waiting, s.Reason
@@ -83,6 +92,26 @@ func Checks(p Project) []Check {
 		return slices.Index(progressOrder, a.Progress) - slices.Index(progressOrder, b.Progress)
 	})
 	return out
+}
+
+// isDown reports whether nothing of the project runs or is about to.
+func isDown(p Project) bool {
+	return !slices.ContainsFunc(p.Containers(), func(c Container) bool {
+		return !c.OneOff && (c.Active() || c.State == "created" && c.Health != Failed)
+	})
+}
+
+func hasRegular(s Service) bool {
+	return slices.ContainsFunc(s.Containers, func(c Container) bool { return !c.OneOff })
+}
+
+// isJob reports whether another service waits for name to complete.
+func isJob(p Project, name string) bool {
+	return slices.ContainsFunc(p.Services, func(s Service) bool {
+		return slices.ContainsFunc(s.DependsOn, func(d Dependency) bool {
+			return d.Service == name && d.Condition == "service_completed_successfully"
+		})
+	})
 }
 
 // dependents are the services with a container that need name to keep running.
