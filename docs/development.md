@@ -47,7 +47,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | パス | 中身 |
 | --- | --- |
 | `cmd/merry-desktop/` | アプリ本体(Wails v3)。ウィンドウ、トレイ、OS ごとのバックエンドの選択 |
-| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`wait`、`why`、`env`、`clean`。F-37〜F-39) |
+| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`wait`、`why`、`env`、`link`、`clean`。F-37〜F-41) |
 | `build/package/` | 配布物の作成と、CI での起動確認(`smoke.*`) |
 | `cmd/engine-agent/` | VM の中で動く Linux 用の中継。アプリに埋め込み、起動時に VM へ入れる |
 | `internal/core/` | OS に依存しないコア。状態、操作の直列化、セットアップ、リソース、ログイン、診断 |

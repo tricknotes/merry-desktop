@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import { api, type Action, type Project, type Snapshot } from "./api";
 import { ago, HEALTH_LABEL, known } from "./format";
+import { unmet } from "./format";
 import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
 import { go } from "./route";
 
@@ -14,7 +15,7 @@ export function ProjectsPage({ snap }: { snap: Snapshot }) {
   const match = (p: Project): boolean =>
     [p.name, p.dir, p.folder.branch, ...p.services.map((s) => s.name)].some((s) => s.toLowerCase().includes(needle));
   const withContainers = snap.projects.filter((p) => p.services.length > 0);
-  const leftovers = snap.projects.filter((p) => p.services.length === 0);
+  const leftovers = snap.projects.filter((p) => p.services.length === 0 && p.volumes.length + p.networks.length > 0);
   const shown = withContainers.filter(match);
 
   // Worktrees of one repository are shown together.
@@ -114,6 +115,11 @@ function Card({ project: p }: { project: Project }) {
           {failed.length > 1 && ` ほか ${failed.length - 1} 件`}
         </p>
       )}
+      {active && unmet(p).map((n) => (
+        <p>
+          依存先の {n.project}: {n.reason}
+        </p>
+      ))}
       {error && <p class="error">{error}</p>}
       <footer>
         <span class="ports">

@@ -7,9 +7,10 @@ import { StateMark } from "./ui";
 
 const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export function Graph(props: { project: Project; volumes: Volume[]; selected: string; onSelect: (id: string) => void }) {
+export function Graph(props: { project: Project; volumes: Volume[]; selected: string; onSelect: (id: string) => void; sub?: Record<string, string> }) {
   const { project, volumes, selected, onSelect } = props;
-  const [showVolumes, setShowVolumes] = useState(true);
+  // With sub, the boxes are projects, and it is the second line of each.
+  const [showVolumes, setShowVolumes] = useState(!props.sub);
   const [network, setNetwork] = useState("");
   const [hover, setHover] = useState("");
   // The layout only changes with the shape of the project, not with its state.
@@ -78,10 +79,12 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
             ))}
           </span>
         )}
-        <label class="switch">
-          <input type="checkbox" checked={showVolumes} onChange={(e) => setShowVolumes(e.currentTarget.checked)} />
-          ボリューム
-        </label>
+        {!props.sub && (
+          <label class="switch">
+            <input type="checkbox" checked={showVolumes} onChange={(e) => setShowVolumes(e.currentTarget.checked)} />
+            ボリューム
+          </label>
+        )}
         <span class="zoom">
           <button type="button" aria-label="縮小" onClick={() => zoom(1 / 1.25)}>
             −
@@ -185,7 +188,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
               }
               const count = s.containers.filter((c) => !c.oneOff).length;
               const ports = publicPorts(s.ports).map((p) => `:${p.public}`);
-              const sub = ports.length > 0 ? ports.join(" ") : shortImage(s.image);
+              const sub = props.sub ? (props.sub[s.name] ?? "") : ports.length > 0 ? ports.join(" ") : shortImage(s.image);
               return (
                 <g {...common} class={`${cls} ${s.health}`} aria-label={`${s.name}: ${HEALTH_LABEL[s.health]} ${s.reason}`}>
                   <title>{[`${s.name}: ${HEALTH_LABEL[s.health]}`, s.reason, s.image].filter(Boolean).join("\n")}</title>
@@ -202,7 +205,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
                       ×{count}
                     </text>
                   )}
-                  <text class={ports.length > 0 ? "sub ports" : "sub"} x="14" y="51">
+                  <text class={ports.length > 0 && !props.sub ? "sub ports" : "sub"} x="14" y="51">
                     {clip(sub, networks.length > 1 ? 19 : 24)}
                   </text>
                   {networks.length > 1 &&
@@ -219,7 +222,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
           </g>
         </svg>
       </div>
-      <p class="legend">
+      {!props.sub && <p class="legend">
         <span>
           <svg width="26" height="8">
             <path class="line started" d="M0 4H26" />
@@ -246,7 +249,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
             ボリュームを使う
           </span>
         )}
-      </p>
+      </p>}
     </div>
   );
 }

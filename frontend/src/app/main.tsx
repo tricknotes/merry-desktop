@@ -9,6 +9,7 @@ import { ProjectPage } from "./project";
 import { ProjectsPage } from "./projects";
 import { useRoute } from "./route";
 import { Empty, message, Spinner, useBusy } from "./ui";
+import { WorkspacesPage } from "./workspaces";
 import "./app.css";
 
 // Events trigger updates; this catches what happens while there are none
@@ -65,6 +66,7 @@ function Main() {
   const failed = snap?.projects.filter((p) => p.health === "failed").length ?? 0;
   const links: [string, string, number?][] = [
     ["projects", "プロジェクト", snap?.projects.filter((p) => p.services.length > 0).length],
+    ["workspaces", "ワークスペース"],
     ["cleanup", "かたづけ"],
     ["containers", "コンテナ", snap ? snap.loose.length + snap.projects.reduce((n, p) => n + p.services.reduce((m, s) => m + s.containers.length, 0), 0) : undefined],
     ["volumes", "ボリューム", snap?.volumes.length],
@@ -116,6 +118,8 @@ function Main() {
           <ProjectsPage snap={snap} />
         ) : page === "project" ? (
           <ProjectPage snap={snap} name={route[1] ?? ""} tab={route[2] ?? ""} />
+        ) : page === "workspaces" ? (
+          <WorkspacesPage snap={snap} />
         ) : page === "cleanup" ? (
           <CleanupPage engine={engine?.endpoint.id ?? ""} />
         ) : page === "containers" ? (

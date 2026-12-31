@@ -325,3 +325,83 @@ func TestEngineConflicts(t *testing.T) {
 		t.Errorf("start: %v", err)
 	}
 }
+
+// Two repositories that share an external network (F-41).
+func TestEngineLinkedProjects(t *testing.T) {
+	if os.Getenv("MERRY_TEST_ENGINE") == "" {
+		t.Skip("set MERRY_TEST_ENGINE=1 to use the Docker Engine of this machine")
+	}
+	const idp, portal, network = "merry-test-link-idp", "merry-test-link-portal", "merry-test-link"
+	ctx := context.Background()
+	o := Options{DataDir: t.TempDir()}
+	s := Starter{Board: NewManager(o), Envs: NewEnvs(o)}
+	docker := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
+			t.Fatalf("docker %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, name := range []string{idp, portal} {
+		file := filepath.Join(t.TempDir(), "compose.yml")
+		if err := os.WriteFile(file, []byte(`services:
+  app: {image: "alpine:3.22", command: sleep 600, init: true, healthcheck: {test: "true", interval: 1s}, networks: [shared]}
+networks: {shared: {name: `+network+`, external: true}}
+`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if name == idp {
+			docker("network", "create", network)
+			t.Cleanup(func() { docker("network", "rm", network) })
+		}
+		t.Cleanup(func() { docker("compose", "-p", name, "down", "-t", "1") })
+		docker("compose", "-p", name, "-f", file, "up", "-d")
+	}
+	if _, err := s.Board.Load(ctx); err != nil { // it learns the folders
+		t.Fatal(err)
+	}
+	if err := s.Board.Link(ctx, portal, idp); err != nil {
+		t.Fatal(err)
+	}
+	links, err := s.Board.ProjectLinks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running := func(want string) {
+		t.Helper()
+		for _, name := range []string{idp, portal} {
+			p, err := s.Board.Project(ctx, name)
+			if err != nil || inventory.Usable(p).Progress != inventory.Ready {
+				t.Errorf("%s: %s = %+v, %v", want, name, inventory.Usable(p), err)
+			}
+		}
+	}
+
+	if err := s.Stop(ctx, inventory.Workspace(links, portal)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(ctx, inventory.StartOrder(links, portal), nil); err != nil {
+		t.Fatal(err)
+	}
+	running("stopped before")
+
+	// Nothing is left but what the app remembers.
+	for _, name := range []string{idp, portal} {
+		docker("compose", "-p", name, "down", "-t", "1")
+	}
+	docker("network", "rm", network)
+	if err := s.Start(ctx, inventory.StartOrder(links, portal), nil); err != nil {
+		t.Fatal(err)
+	}
+	running("removed before")
+
+	// The containers stay, but their network is another one.
+	if err := s.Stop(ctx, inventory.Workspace(links, portal)); err != nil {
+		t.Fatal(err)
+	}
+	docker("network", "rm", "-f", network)
+	docker("network", "create", network)
+	if err := s.Start(ctx, inventory.StartOrder(links, portal), nil); err != nil {
+		t.Fatal(err)
+	}
+	running("network replaced")
+}

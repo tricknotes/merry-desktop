@@ -33,6 +33,9 @@ type report struct {
 	Absent []string `json:"absent"`
 	// Conflicts are ports and container names that something else has (F-40).
 	Conflicts []inventory.Conflict `json:"conflicts"`
+	// Needs are the projects this one is linked to (F-41). They do not change
+	// Result.
+	Needs []inventory.Need `json:"needs"`
 	// Missing are the environment variables without a value.
 	Missing []envs.Variable `json:"missingVariables"`
 	// EnvError says why the variables are not known, if so.
@@ -139,7 +142,7 @@ func (a *app) wait(ctx context.Context, args []string) error {
 		checks := inventory.Checks(p)
 		result := w.Next(checks, time.Now())
 		if result != inventory.Waiting || !time.Now().Before(end) {
-			r := report{Project: p.Name, Dir: p.Dir, Result: result, Absent: absent(p), Conflicts: conflicts(p)}
+			r := report{Project: p.Name, Dir: p.Dir, Result: result, Absent: absent(p), Conflicts: conflicts(p), Needs: p.Needs}
 			if result != inventory.Ready {
 				a.explain(ctx, &r, p, checks, *tail)
 			} else {
@@ -180,7 +183,7 @@ func (a *app) why(ctx context.Context, args []string) error {
 		return err
 	}
 	checks := inventory.Checks(p)
-	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready, Absent: absent(p), Conflicts: conflicts(p)}
+	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready, Absent: absent(p), Conflicts: conflicts(p), Needs: p.Needs}
 	for _, c := range checks {
 		if c.Progress == inventory.Broken || c.Progress == inventory.Trouble {
 			r.Result = inventory.Broken
@@ -282,6 +285,9 @@ func printReport(out io.Writer, r report) {
 		fmt.Fprintf(out, "… %s: まだ準備中のサービスがあります。\n", r.Project)
 	default:
 		fmt.Fprintf(out, "✗ %s: このままでは準備が終わらないサービスがあります。\n", r.Project)
+	}
+	for _, u := range (inventory.Project{Needs: r.Needs}).Unmet() {
+		fmt.Fprintf(out, "\n! %s\n", u)
 	}
 	for _, f := range r.Services {
 		if f.Progress == inventory.Ready {

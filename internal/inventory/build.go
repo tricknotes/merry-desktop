@@ -48,6 +48,7 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		if p == nil {
 			p = &Project{
 				Name: name, Services: []Service{}, Volumes: []string{}, Networks: []string{}, ConfigFiles: []string{},
+				Needs: []Need{}, NeededBy: []string{},
 				Folder: folders.Info{State: folders.Unknown},
 			}
 			if k, ok := known[name]; ok {
@@ -165,18 +166,21 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		finishProject(p, now)
 		snap.Projects = append(snap.Projects, *p)
 	}
-	sort.Slice(snap.Projects, func(i, j int) bool {
-		a, b := snap.Projects[i], snap.Projects[j]
-		if x, y := rank(a.Health), rank(b.Health); x != y {
-			return x < y
-		}
-		return a.Name < b.Name
-	})
+	sortProjects(snap.Projects)
 	sort.Slice(snap.Loose, func(i, j int) bool { return snap.Loose[i].Name < snap.Loose[j].Name })
 	sort.Slice(snap.Volumes, func(i, j int) bool { return snap.Volumes[i].Name < snap.Volumes[j].Name })
 	sort.Slice(snap.Networks, func(i, j int) bool { return snap.Networks[i].Name < snap.Networks[j].Name })
 	sort.SliceStable(snap.Images, func(i, j int) bool { return snap.Images[i].Size > snap.Images[j].Size })
 	return snap
+}
+
+func sortProjects(ps []Project) {
+	sort.Slice(ps, func(i, j int) bool {
+		if x, y := rank(ps[i].Health), rank(ps[j].Health); x != y {
+			return x < y
+		}
+		return ps[i].Name < ps[j].Name
+	})
 }
 
 // explainConflicts replaces the words of the engine about a port or a name in

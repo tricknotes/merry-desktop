@@ -1,7 +1,7 @@
 // One project: the picture, its logs and a table (F-32, F-33).
 import { useEffect, useState } from "preact/hooks";
 import { api, type Action, type Holder, type Project, type Service, type Snapshot } from "./api";
-import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
+import { ago, bytes, known, publicPorts, unmet, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
 import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
@@ -86,6 +86,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {error}
         </p>
       )}
+      <Needs project={project} active={active} busy={busy} run={run} />
       <Conflicts project={project} busy={busy} run={run} />
       <Problems project={project} onSelect={(s) => (go(`#/project/${encodeURIComponent(name)}`), setSelected(`s:${s}`))} />
       {missing.length > 0 && current !== "env" && containers.length > 0 && (
@@ -130,6 +131,31 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
         </>
       )}
     </div>
+  );
+}
+
+/** The projects of other repositories this one needs (F-41). */
+function Needs({ project, active, busy, run }: { project: Project; active: boolean; busy: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
+  if (project.needs.length + project.neededBy.length === 0) return null;
+  const link = (name: string) => <a href={`#/project/${encodeURIComponent(name)}`}>{name}</a>;
+  const list = (names: string[]) => names.map((n, i) => [i > 0 && "、", link(n)]);
+  const down = unmet(project);
+  return (
+    <section class={down.length > 0 ? "note needs" : "needs"} aria-label="つながっているプロジェクト">
+      {down.map((n) => (
+        <span>
+          <b>依存先の {link(n.project)}</b> {n.reason}
+        </span>
+      ))}
+      {down.length > 0 && (
+        <button type="button" disabled={busy} onClick={() => void run(() => api.startWithNeeds(project.name))}>
+          {busy ? "実行中…" : active ? "依存先を起動" : "依存先から順に起動"}
+        </button>
+      )}
+      {down.length === 0 && project.needs.length > 0 && <span>使っているプロジェクト: {list(project.needs.map((n) => n.project))}</span>}
+      {project.neededBy.length > 0 && <span>このプロジェクトを使うもの: {list(project.neededBy)}</span>}
+      <a href="#/workspaces">つながりを見る</a>
+    </section>
   );
 }
 

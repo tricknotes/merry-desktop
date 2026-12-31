@@ -7,6 +7,7 @@ Docker と Docker Compose の状態を図で見せ、不要なコンテナやボ
 
 - **図で分かる**: サービスを `depends_on` の順に並べ、何が壊れていて、どこに影響しているかを見せます。まだ起動していないサービスも出ます。
 - **迷わず消せる**: フォルダがなくなった(git worktree を消した)プロジェクトの残りだけを、はじめから選んであります。消してよいか分からないものは選びません。
+- **リポジトリをまたいで見える**: 「portal は idp を使う」とつなぐと、1 枚の図になり、順番に起動できます。
 - **ターミナルからも使える**: `merry` コマンドで、同じ画面と同じ判定を使えます。
 
 ## インストール
@@ -34,13 +35,14 @@ merry ui                          # 画面をブラウザで開く
 merry up                          # 環境変数を確かめて docker compose up する
 merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
 merry why                         # 動かないサービスの理由、ログ、足りない環境変数
+merry link portal idp             # portal は idp を使う、と覚える(merry up で先に起動する)
 merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)
 merry clean -gone -yes            # フォルダがなくなったプロジェクトのものだけを消す
 merry clean -project shop -stop   # 使い終わったプロジェクトのもの(-yes で停止して削除)
 ```
 
-`status`、`wait`、`why`、`env`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
+`status`、`wait`、`why`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
 
 ### 環境変数と秘匿値
 

@@ -345,6 +345,23 @@ func (c *Client) Networks(ctx context.Context) ([]Network, error) {
 	return out, c.get(ctx, "/networks", nil, &out)
 }
 
+// CreateNetwork creates a network with the usual driver of the engine.
+func (c *Client) CreateNetwork(ctx context.Context, name string) error {
+	version, err := c.negotiate(ctx)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(map[string]any{"Name": name, "CheckDuplicate": true})
+	if err != nil {
+		return err
+	}
+	resp, err := c.send(ctx, http.MethodPost, "/v"+version+"/networks/create", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
 func (c *Client) RemoveNetwork(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/networks/"+url.PathEscape(id), nil)
 }

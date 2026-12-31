@@ -44,6 +44,7 @@ func NewManager(o Options) *inventory.Manager {
 		Find:  o.find(finder),
 		Look:  remember(looker.Look),
 		Known: &inventory.KnownStore{Path: filepath.Join(o.DataDir, "projects.json")},
+		Links: &inventory.LinkStore{Path: filepath.Join(o.DataDir, "links.json")},
 		Log:   o.Log,
 	}
 	m.Declared = (&composeReader{wsl: w}).declared

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
+	"github.com/tricknotes/merry-desktop/internal/host"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -84,22 +85,13 @@ func (s *Service) SetEnvWith(project, command string) error {
 func (s *Service) UpProject(project string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), upTimeout)
 	defer cancel()
-	p, place, c, err := s.envPlace(ctx, project)
+	p, err := s.Board.Project(ctx, project)
 	if err != nil {
 		return err
 	}
-	view, err := envs.Read(ctx, place, c)
-	if err != nil {
-		return err
-	}
-	args := []string{"up", "-d"}
-	for _, svc := range p.Services {
-		if !svc.Absent {
-			args = append(args, svc.Name)
-		}
-	}
-	err = envs.Run(ctx, place, c, view, place.Compose(args...)...)
-	err = s.Board.Explain(ctx, err)
+	err = s.starter().Up(ctx, p)
 	s.emit(EventBoard, nil)
 	return err
 }
+
+func (s *Service) starter() host.Starter { return host.Starter{Board: s.Board, Envs: s.Envs} }
