@@ -283,6 +283,9 @@ func printPlan(a *app, plan inventory.Plan, picked []inventory.Removal) {
 				}
 				fmt.Fprintf(a.out, "    %s %s %s%s%s\n", box, kinds[i.Kind], i.Name, size, detail)
 			}
+			for _, k := range g.Kept {
+				fmt.Fprintf(a.out, "    残すもの: %s %s(%s が使っています)\n", kinds[k.Kind], k.Name, strings.Join(k.UsedBy, "、"))
+			}
 		}
 	}
 	fmt.Fprintln(a.out)

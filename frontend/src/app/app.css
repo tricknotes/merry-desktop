@@ -582,6 +582,11 @@ dialog .loading {
 .workspace .graph {
   height: 300px;
 }
+.kept {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--muted);
+}
 .links {
   margin: 0;
   padding: 0;

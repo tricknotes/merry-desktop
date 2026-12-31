@@ -56,6 +56,15 @@ type Group struct {
 	// Detail is the evidence: the folder, how long ago it was used.
 	Detail string `json:"detail"`
 	Items  []Item `json:"items"`
+	// Kept are things of the project that are not offered: others use them.
+	Kept []Kept `json:"kept"`
+}
+
+type Kept struct {
+	Kind Kind   `json:"kind"`
+	Name string `json:"name"`
+	// UsedBy are the names of the containers of others.
+	UsedBy []string `json:"usedBy"`
 }
 
 type Item struct {
@@ -158,6 +167,8 @@ func (pl *planner) networksOf(g *Group, p Project) {
 		})
 		if len(others) == 0 {
 			pl.take(g, Item{Kind: KindNetwork, ID: n.ID, Name: n.Name, Size: -1})
+		} else {
+			g.Kept = append(g.Kept, Kept{KindNetwork, n.Name, others})
 		}
 	}
 }
@@ -177,9 +188,15 @@ func (pl *planner) everything(p Project) Group {
 	onlyOwn := func(users []string) bool {
 		return !slices.ContainsFunc(users, func(u string) bool { return !own[u] })
 	}
+	keep := func(kind Kind, name string, users []string) {
+		others := slices.DeleteFunc(slices.Clone(users), func(u string) bool { return own[u] })
+		g.Kept = append(g.Kept, Kept{kind, name, others})
+	}
 	for _, name := range p.Volumes {
 		if v := pl.volumes[name]; onlyOwn(v.UsedBy) {
 			pl.take(&g, pl.volume(v))
+		} else {
+			keep(KindVolume, v.Name, v.UsedBy)
 		}
 	}
 	// Anonymous volumes of its containers stay behind otherwise.
@@ -191,8 +208,13 @@ func (pl *planner) everything(p Project) Group {
 		}
 	}
 	for _, i := range pl.snap.Images {
-		if i.Project == p.Name && onlyOwn(i.UsedBy) {
+		if i.Project != p.Name {
+			continue
+		}
+		if onlyOwn(i.UsedBy) {
 			pl.take(&g, pl.image(i))
+		} else {
+			keep(KindImage, strings.Join(i.Tags, ", "), i.UsedBy)
 		}
 	}
 	return g
@@ -208,6 +230,9 @@ func PlanProject(snap Snapshot, usage dockerapi.DiskUsage, name string, now time
 	g = newPlanner(snap, usage, now).everything(snap.Projects[i])
 	if g.Items == nil {
 		g.Items = []Item{}
+	}
+	if g.Kept == nil {
+		g.Kept = []Kept{}
 	}
 	return g, true
 }

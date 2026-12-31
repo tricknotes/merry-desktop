@@ -226,6 +226,9 @@ func TestPlanProject(t *testing.T) {
 	if got := names(Section{Groups: []Group{g}}); !ok || !slices.Equal(got, []string{"done-web-1", "done_data"}) || !g.Items[0].Running {
 		t.Errorf("project = %v, %+v", got, g)
 	}
+	if len(g.Kept) != 1 || g.Kept[0].Name != "shared" || !slices.Equal(g.Kept[0].UsedBy, []string{"live-web-1"}) {
+		t.Errorf("kept = %+v", g.Kept)
+	}
 	if _, ok := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "typo", now); ok {
 		t.Error("a project that does not exist")
 	}
@@ -336,5 +339,18 @@ func TestBridges(t *testing.T) {
 		if n.Name == "idp_default" && n.UsedBy[len(n.UsedBy)-1] != "idp-web-1" {
 			t.Errorf("its own container hides the others: %v", n.UsedBy)
 		}
+	}
+}
+
+// A network that a shared proxy joined cannot be removed, and the user should
+// know why it stays.
+func TestPlanProjectNamesWhoKeepsANetwork(t *testing.T) {
+	var f fake
+	f.container("shop", "web", "running", "Up 1 day", "", networks("shop_default"))
+	f.container("", "proxy", "running", "Up 1 day", "", networks("shop_default"))
+	f.raw.Networks = []dockerapi.Network{{ID: "n1", Name: "shop_default", Labels: map[string]string{labelProject: "shop"}}}
+	g, _ := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "shop", now)
+	if len(g.Items) != 1 || len(g.Kept) != 1 || g.Kept[0].Kind != KindNetwork || !slices.Equal(g.Kept[0].UsedBy, []string{"-proxy-1"}) {
+		t.Errorf("items = %+v, kept = %+v", g.Items, g.Kept)
 	}
 }

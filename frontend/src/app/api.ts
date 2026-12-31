@@ -178,6 +178,8 @@ export interface Group {
   project: string;
   detail: string;
   items: Item[];
+  /** Not offered, because containers of others use them. */
+  kept: { kind: Kind; name: string; usedBy: string[] }[] | null;
 }
 export interface Section {
   id: string;
