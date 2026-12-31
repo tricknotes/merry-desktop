@@ -30,6 +30,9 @@ type Need struct {
 	// Progress is as for a service: ready, waiting, trouble or broken.
 	Progress Progress `json:"progress"`
 	Reason   string   `json:"reason"`
+	// Loop: the two need each other, directly or not, and this link does not
+	// decide which one starts first.
+	Loop bool `json:"loop"`
 }
 
 // LinkStore keeps the links of each engine in a JSON file. It reads the file
@@ -94,8 +97,6 @@ func (s *LinkStore) add(engine string, l Link) error {
 			return nil, errors.New("同じプロジェクトどうしはつなげません")
 		case slices.Contains(links, l):
 			return links, nil
-		case slices.Contains(StartOrder(links, l.To), l.From):
-			return nil, fmt.Errorf("%s が %s を使っているので、逆向きにはつなげません", l.To, l.From)
 		}
 		return append(links, l), nil
 	})
@@ -110,25 +111,42 @@ func (s *LinkStore) remove(engine string, l Link) error {
 	})
 }
 
+// Ordering returns the links that decide what starts first. Projects may need
+// each other once they run (one calls the API of the other, which calls back);
+// then the earlier link counts, and the one that would close the circle does not.
+func Ordering(links []Link) []Link {
+	var out []Link
+	for _, l := range links {
+		if !slices.Contains(visit(out, l.To), l.From) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // StartOrder returns the project and all it needs, directly or not, in the
 // order to start them: the project itself is the last.
 func StartOrder(links []Link, project string) []string {
+	return visit(Ordering(links), project)
+}
+
+func visit(links []Link, project string) []string {
 	var out []string
 	seen := map[string]bool{}
-	var visit func(string)
-	visit = func(name string) {
+	var walk func(string)
+	walk = func(name string) {
 		if seen[name] {
 			return
 		}
 		seen[name] = true
 		for _, l := range links {
 			if l.From == name {
-				visit(l.To)
+				walk(l.To)
 			}
 		}
 		out = append(out, name)
 	}
-	visit(project)
+	walk(project)
 	return out
 }
 
@@ -207,9 +225,11 @@ func applyLinks(snap *Snapshot, links []Link) {
 	for _, l := range links {
 		usable[l.To] = Usable(snap.Projects[index[l.To]])
 	}
+	ordering := Ordering(links)
 	for _, l := range links {
 		from, to := &snap.Projects[index[l.From]], &snap.Projects[index[l.To]]
 		n := usable[l.To]
+		n.Loop = !slices.Contains(ordering, l)
 		from.Needs = append(from.Needs, n)
 		to.NeededBy = append(to.NeededBy, l.From)
 		if from.Health == OK && worse(n.Progress, Waiting) {

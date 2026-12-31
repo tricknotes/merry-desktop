@@ -51,7 +51,7 @@ function box(p: Pick<Project, "name" | "health" | "needs">, bridges: Bridge[]): 
     containers: [],
     absent: false,
     dependsOn: [
-      ...p.needs.map((n) => ({ service: n.project, condition: "service_started", missing: false })),
+      ...p.needs.map((n) => ({ service: n.project, condition: n.loop ? "loop" : "service_started", missing: false })),
       ...bridges.filter((b) => b.projects.includes(p.name)).map((b) => ({ service: bridgeName(b), condition: "network", missing: false })),
     ],
     ports: [],
@@ -157,7 +157,7 @@ function Workspace({ projects, bridges }: { projects: Project[]; bridges: Bridge
           p.needs.map((n) => (
             <li>
               <span>
-                <b>{p.name}</b> は <b>{n.project}</b> を使う
+                <b>{p.name}</b> は <b>{n.project}</b> を使う{n.loop && <small>(互いに使うので、起動の順番には使いません)</small>}
               </span>
               {n.progress !== "ready" && <span class="cause">{n.reason}</span>}
               <button type="button" class="link" disabled={busy} aria-label={`${p.name} と ${n.project} のつながりを消す`} onClick={() => void run(() => api.unlinkProjects(p.name, n.project))}>

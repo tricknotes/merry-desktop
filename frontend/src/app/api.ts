@@ -103,6 +103,8 @@ export interface Need {
   project: string;
   progress: "ready" | "waiting" | "trouble" | "broken";
   reason: string;
+  /** They need each other; this link does not decide which starts first. */
+  loop: boolean;
 }
 export interface Project {
   name: string;

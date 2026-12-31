@@ -15,10 +15,8 @@ func TestLinkStore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, l := range []Link{{"idp", "idp"}, {"idp", "portal"}, {"idp", "web"}} {
-		if s.add("e", l) == nil {
-			t.Errorf("%v makes a circle but was kept", l)
-		}
+	if s.add("e", Link{"idp", "idp"}) == nil {
+		t.Error("a project is linked to itself")
 	}
 	if err := s.add("other", Link{"idp", "web"}); err != nil {
 		t.Errorf("links of another engine matter: %v", err)
@@ -79,5 +77,39 @@ func TestApplyLinks(t *testing.T) {
 	}
 	if snap.Projects[0].Name != "portal" {
 		t.Error("what needs attention is not first")
+	}
+}
+
+func TestProjectsThatNeedEachOther(t *testing.T) {
+	links := []Link{{"portal", "idp"}, {"web", "portal"}, {"idp", "portal"}, {"idp", "web"}}
+	if got := Ordering(links); !slices.Equal(got, links[:2]) {
+		t.Errorf("ordering = %v", got)
+	}
+	if got := StartOrder(links, "idp"); !slices.Equal(got, []string{"idp"}) {
+		t.Errorf("idp waits for %v", got)
+	}
+	if got := StartOrder(links, "web"); !slices.Equal(got, []string{"idp", "portal", "web"}) {
+		t.Errorf("start order = %v", got)
+	}
+	if got := Workspace(links, "idp"); !slices.Equal(got, []string{"idp", "portal", "web"}) {
+		t.Errorf("workspace = %v", got)
+	}
+	// Without the first link, the other direction decides.
+	if got := StartOrder(links[2:3], "idp"); !slices.Equal(got, []string{"portal", "idp"}) {
+		t.Errorf("start order = %v", got)
+	}
+
+	snap := Snapshot{Projects: []Project{
+		{Name: "portal", Services: []Service{svc("web", ctr("exited", Stopped))}},
+		{Name: "idp", Services: []Service{svc("web", ctr("running", OK))}},
+	}}
+	for i := range snap.Projects {
+		finishProject(&snap.Projects[i], now)
+	}
+	applyLinks(&snap, []Link{{"portal", "idp"}, {"idp", "portal"}})
+	for _, p := range snap.Projects {
+		if len(p.Needs) != 1 || p.Needs[0].Loop != (p.Name == "idp") || (p.Name == "idp" && p.Health != Warning) {
+			t.Errorf("%s = %s, %+v", p.Name, p.Health, p.Needs)
+		}
 	}
 }

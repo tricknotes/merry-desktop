@@ -49,6 +49,14 @@ func (a *app) link(ctx context.Context, args []string) error {
 		if err := a.board.Link(ctx, fs.Arg(0), fs.Arg(1)); err != nil {
 			return err
 		}
+		links, err := a.board.ProjectLinks(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(inventory.Ordering(links), inventory.Link{From: fs.Arg(0), To: fs.Arg(1)}) {
+			fmt.Fprintf(a.out, "%s も %s を使うので、このつながりは起動の順番には使いません。\n", fs.Arg(1), fs.Arg(0))
+			return nil
+		}
 		fmt.Fprintf(a.out, "%s を起動するとき(merry up)は、先に %s を起動します。\n", fs.Arg(0), fs.Arg(1))
 		return nil
 	case fs.NArg() != 0 || *remove:
@@ -64,8 +72,13 @@ func (a *app) link(ctx context.Context, args []string) error {
 	if len(links) == 0 {
 		fmt.Fprintln(a.out, "つながりはありません。merry link portal idp で「portal は idp を使う」と覚えます。")
 	}
+	ordering := inventory.Ordering(links)
 	for _, l := range links {
-		fmt.Fprintf(a.out, "%s → %s\n", l.From, l.To)
+		note := ""
+		if !slices.Contains(ordering, l) {
+			note = "(互いに使うので、起動の順番には使いません)"
+		}
+		fmt.Fprintf(a.out, "%s → %s%s\n", l.From, l.To, note)
 	}
 	snap, err := a.board.Load(ctx)
 	if err != nil {

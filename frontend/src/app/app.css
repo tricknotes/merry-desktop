@@ -727,6 +727,9 @@ circle.net {
 .line.started {
   stroke-dasharray: 6 4;
 }
+.line.loop {
+  stroke-dasharray: 2 4;
+}
 .line.completed {
   stroke-dasharray: 1.5 4;
   stroke-linecap: round;

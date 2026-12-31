@@ -16,7 +16,7 @@ export interface Box {
 export interface Line {
   from: string;
   to: string;
-  kind: "started" | "healthy" | "completed" | "mount" | "network";
+  kind: "started" | "healthy" | "completed" | "mount" | "network" | "loop";
   points: { x: number; y: number }[];
 }
 export interface Picture {
@@ -32,6 +32,7 @@ export const VOLUME = { w: 148, h: 34 };
 const KINDS: Record<string, Line["kind"]> = {
   service_healthy: "healthy",
   service_completed_successfully: "completed",
+  loop: "loop", // of a workspace: closes a circle
   network: "network", // of a workspace: joined to the network, not a dependency
 };
 
@@ -48,7 +49,8 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
   };
   const connect = (from: string, to: string, kind: Line["kind"]) => {
     if (g.hasEdge(from, to)) return;
-    g.setEdge(from, to);
+    // A loop must not decide which box comes first.
+    if (kind !== "loop") g.setEdge(from, to);
     lines.push({ from, to, kind, points: [] });
   };
 
@@ -80,6 +82,12 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
     // From the right side to the left side, through the bends in between.
     const a = boxes.get(line.from)!;
     const b = boxes.get(line.to)!;
+    if (line.kind === "loop") {
+      // Back to the column before, below the line in the other direction.
+      const low = { a: a.y + a.h / 4, b: b.y + b.h / 4 };
+      line.points = a.x > b.x ? [{ x: a.x - a.w / 2, y: low.a }, { x: b.x + b.w / 2, y: low.b }] : [{ x: a.x + a.w / 2, y: low.a }, { x: b.x - b.w / 2, y: low.b }];
+      continue;
+    }
     const bends = (g.edge(line.from, line.to).points as { x: number; y: number }[]).slice(1, -1);
     const start = { x: a.x + a.w / 2, y: a.y };
     const end = { x: b.x - b.w / 2, y: b.y };
