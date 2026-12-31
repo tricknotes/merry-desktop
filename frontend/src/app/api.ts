@@ -171,6 +171,15 @@ export interface LogLine {
   text: string;
 }
 
+export type EnvState = "set" | "default" | "command" | "with" | "optional" | "missing";
+/** The variables of a project (internal/envs). Never holds a value. */
+export interface EnvView {
+  with: string;
+  withSuggestions: string[];
+  variables: { name: string; state: EnvState; services: string[]; required: boolean; command: string; suggestions: string[] }[];
+  commands: string[];
+}
+
 export const api = {
   app: () => call<App>("App"),
   engine: () => call<Engine>("Engine"),
@@ -187,6 +196,11 @@ export const api = {
   ownVM: () => call<{ setUp: boolean; status: string; sleeping: boolean }>("OwnVM"),
   startVM: () => call<void>("Start"),
   wakeVM: () => call<void>("WakeVM"),
+  projectEnv: (project: string) => call<EnvView>("ProjectEnv", project),
+  setEnvSource: (project: string, name: string, source: { command?: string; optional?: boolean }) =>
+    call<{ ok: boolean; unknown: boolean; message: string }>("SetEnvSource", project, name, source),
+  setEnvWith: (project: string, command: string) => call<void>("SetEnvWith", project, command),
+  upProject: (project: string) => call<void>("UpProject", project),
   projectItems: (name: string) => call<Group>("ProjectItems", name),
   cleanupPlan: () => call<{ sections: Section[] }>("CleanupPlan"),
   remove: (items: Removal[]) => call<Removed[]>("Remove", items),

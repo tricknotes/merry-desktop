@@ -3,17 +3,19 @@ import { useEffect, useState } from "preact/hooks";
 import { api, type Action, type Project, type Service, type Snapshot } from "./api";
 import { ago, bytes, known, publicPorts, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
+import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
 import { RemoveProjectDialog } from "./remove";
 import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
 import { upCommand } from "./format";
 import { go } from "./route";
 
-type Tab = "graph" | "logs" | "table";
+type Tab = "graph" | "logs" | "table" | "env";
 const TABS: [Tab, string][] = [
   ["graph", "図"],
   ["logs", "ログ"],
   ["table", "表"],
+  ["env", "環境変数"],
 ];
 
 const CONDITION: Record<string, string> = {
@@ -31,6 +33,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
     setSelected("");
     clear();
   }, [name]);
+  const env = useEnv(name, !!project && project.services.length > 0);
   if (!project) {
     return (
       <Empty title={`${name} はありません`}>
@@ -45,6 +48,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const active = containers.some((c) => c.state === "running" || c.state === "paused" || c.state === "restarting");
   const act = (action: Action, services: string[] = []) => run(() => api.actOnProject(name, services, action));
   const service = project.services.find((s) => `s:${s.name}` === selected);
+  const missing = env.view?.variables.filter((v) => v.state === "missing").map((v) => v.name) ?? [];
   const current = (TABS.find(([t]) => t === tab)?.[0] ?? "graph") as Tab;
 
   return (
@@ -83,6 +87,12 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
         </p>
       )}
       <Problems project={project} onSelect={(s) => (go(`#/project/${encodeURIComponent(name)}`), setSelected(`s:${s}`))} />
+      {missing.length > 0 && current !== "env" && containers.length > 0 && (
+        <p class="note">
+          値のない環境変数があります: {missing.join("、")}{" "}
+          <a href={`#/project/${encodeURIComponent(name)}/env`}>値の取り出し方を決める</a>
+        </p>
+      )}
       {containers.length === 0 ? (
         <Empty title="コンテナがありません">
           <p>
@@ -115,6 +125,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           )}
           {current === "logs" && <Logs containers={containers} />}
           {current === "table" && <Table project={project} />}
+          {current === "env" && <Env project={project} env={env} />}
         </>
       )}
     </div>

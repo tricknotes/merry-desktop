@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/core"
+	"github.com/tricknotes/merry-desktop/internal/host"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/vm"
@@ -30,6 +31,8 @@ type Service struct {
 	// Board shows and cleans up what is in the engine.
 	Board    *inventory.Manager
 	Settings *settings.Store
+	// Envs hands variables to docker compose (F-38).
+	Envs *host.Envs
 	// Emit sends an event to the windows. It must not block.
 	Emit func(name string, data any)
 	// BackupDir is the host folder for volume backups (I-03).

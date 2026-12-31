@@ -31,6 +31,7 @@ Docker と Docker Compose の状態を図で見せ、不要なコンテナやボ
 tar xzf merry-*-linux-amd64.tar.gz merry && sudo install merry /usr/local/bin/
 
 merry ui                          # 画面をブラウザで開く
+merry up                          # 環境変数を確かめて docker compose up する
 merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)
 merry clean -gone -yes            # フォルダがなくなったプロジェクトのものだけを消す
@@ -38,6 +39,21 @@ merry clean -project shop -stop   # 使い終わったプロジェクトのも�
 ```
 
 `status` と `clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
+
+### 環境変数と秘匿値
+
+`merry up` は、Compose ファイルが使う環境変数のうち値のないものを見つけ、取り出し方を最初の1回だけ聞いてから `docker compose up -d` します。値を出すコマンドなら何でも使えます。保存するのはコマンドだけで、値は保存しません。
+
+```bash
+merry up                                        # このフォルダのプロジェクトを起動する
+merry env                                       # 変数の一覧(値は出さない)
+merry env set DB_PASSWORD 'pass show shop/db'   # 変数ごとに決める
+merry env with 'op run --env-file=.env.tpl --'  # まとめて渡すコマンドを決める
+merry env run -- docker compose run --rm app bash
+```
+
+- 同じことを、画面の「環境変数」でもできます。
+- 渡した値は、これまでどおりコンテナの環境変数になります。Docker を操作できる人は `docker inspect` で見られます。
 
 ## 開発
 

@@ -102,7 +102,7 @@ func (w WSL) Look(ctx context.Context, dirs []string) map[string]Info {
 }
 
 func wslInfo(top, link, head string) Info {
-	info := Info{State: Exists, Repo: top}
+	info := Info{State: Exists, Top: top, Repo: top}
 	if b, ok := strings.CutPrefix(head, "ref: refs/heads/"); ok {
 		info.Branch = b
 	}
