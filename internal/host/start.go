@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
@@ -43,8 +44,16 @@ func (s Starter) Up(ctx context.Context, p inventory.Project) error {
 		}
 	}
 	created := map[string]bool{}
+	recreate := false
 	for {
 		err = envs.Run(ctx, place, c, view, place.Compose(args...)...)
+		if err != nil && !recreate && networkGone.MatchString(err.Error()) {
+			// Compose 2.38 starts the old containers even if their network was
+			// replaced by one of the same name. Newer ones create them again.
+			recreate = true
+			args = slices.Insert(args, 2, "--force-recreate")
+			continue
+		}
 		name := missingNetwork(err)
 		if name == "" || created[name] {
 			return s.Board.Explain(ctx, err)
