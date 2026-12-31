@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -17,17 +18,17 @@ func NormalizeRegistry(s string) (string, error) {
 	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
 	s = strings.TrimRight(s, "/")
 	if s == "" || strings.ContainsAny(s, " /\\\t@") {
-		return "", fmt.Errorf("レジストリは「ホスト名」か「ホスト名:ポート」で入力してください: %q", s)
+		return "", fmt.Errorf(i18n.T("レジストリは「ホスト名」か「ホスト名:ポート」で入力してください: %q", "Enter the registry as \"host\" or \"host:port\": %q"), s)
 	}
 	host := s
 	if h, port, err := net.SplitHostPort(s); err == nil {
 		if port == "" {
-			return "", fmt.Errorf("ポート番号がありません: %q", s)
+			return "", fmt.Errorf(i18n.T("ポート番号がありません: %q", "The port number is missing: %q"), s)
 		}
 		host = h
 	}
 	if host == "" || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") {
-		return "", fmt.Errorf("ホスト名が正しくありません: %q", s)
+		return "", fmt.Errorf(i18n.T("ホスト名が正しくありません: %q", "Invalid host name: %q"), s)
 	}
 	return strings.ToLower(s), nil
 }
@@ -44,7 +45,7 @@ func (c *Controller) Login(ctx context.Context, server, username, password strin
 		return err
 	}
 	if strings.TrimSpace(username) == "" || password == "" {
-		return errors.New("ユーザー名とパスワードを入力してください")
+		return errors.New(i18n.T("ユーザー名とパスワードを入力してください", "Enter a user name and a password"))
 	}
 	if err := l.Login(ctx, server, strings.TrimSpace(username), password); err != nil {
 		c.log.Warn("registry login failed", "server", server) // without the error: it may echo input

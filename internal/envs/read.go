@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // State says where the value of a variable comes from.
@@ -84,7 +86,7 @@ type Place struct {
 func Read(ctx context.Context, p Place, c Config) (View, error) {
 	out, err := p.Shell(ctx, readScript(p))
 	if err != nil {
-		return View{}, fmt.Errorf("Compose ファイルを読めませんでした: %w", err)
+		return View{}, fmt.Errorf(i18n.T("Compose ファイルを読めませんでした: %w", "Could not read the Compose files: %w"), err)
 	}
 	return parse(out, p, c)
 }

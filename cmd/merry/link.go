@@ -11,21 +11,27 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
 // link shows or changes which project needs which (F-41).
 func (a *app) link(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("link", flag.ContinueOnError)
-	remove := fs.Bool("remove", false, "つながりを消す")
-	asJSON := fs.Bool("json", false, "JSON で出力する")
+	remove := fs.Bool("remove", false, i18n.T("つながりを消す", "remove a link"))
+	asJSON := fs.Bool("json", false, i18n.T("JSON で出力する", "print JSON"))
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), `使い方: merry link                  つながりを表示する
+		fmt.Fprint(fs.Output(), i18n.T(`使い方: merry link                  つながりを表示する
         merry link portal idp       portal は idp を使う、と覚える
         merry link -remove portal idp
 
 つないだプロジェクトは、merry up のときに先に起動します。リポジトリには何も書きません。
-`)
+`, `usage: merry link                  list the links
+       merry link portal idp       remember that portal uses idp
+       merry link -remove portal idp
+
+merry up starts linked projects first. Nothing is written to the repositories.
+`))
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -38,12 +44,12 @@ func (a *app) link(ctx context.Context, args []string) error {
 			return err
 		}
 		if !slices.Contains(links, inventory.Link{From: fs.Arg(0), To: fs.Arg(1)}) {
-			return fmt.Errorf("%s から %s へのつながりはありません(merry link で一覧を表示します)", fs.Arg(0), fs.Arg(1))
+			return fmt.Errorf(i18n.T("%s から %s へのつながりはありません(merry link で一覧を表示します)", "There is no link from %s to %s (merry link lists them)"), fs.Arg(0), fs.Arg(1))
 		}
 		if err := a.board.Unlink(ctx, fs.Arg(0), fs.Arg(1)); err != nil {
 			return err
 		}
-		fmt.Fprintf(a.out, "%s から %s へのつながりを消しました。\n", fs.Arg(0), fs.Arg(1))
+		fmt.Fprintf(a.out, i18n.T("%s から %s へのつながりを消しました。\n", "Removed the link from %s to %s.\n"), fs.Arg(0), fs.Arg(1))
 		return nil
 	case fs.NArg() == 2:
 		if err := a.board.Link(ctx, fs.Arg(0), fs.Arg(1)); err != nil {
@@ -54,13 +60,13 @@ func (a *app) link(ctx context.Context, args []string) error {
 			return err
 		}
 		if !slices.Contains(inventory.Ordering(links), inventory.Link{From: fs.Arg(0), To: fs.Arg(1)}) {
-			fmt.Fprintf(a.out, "%s も %s を使うので、このつながりは起動の順番には使いません。\n", fs.Arg(1), fs.Arg(0))
+			fmt.Fprintf(a.out, i18n.T("%s も %s を使うので、このつながりは起動の順番には使いません。\n", "%s also uses %s, so this link does not decide which starts first.\n"), fs.Arg(1), fs.Arg(0))
 			return nil
 		}
-		fmt.Fprintf(a.out, "%s を起動するとき(merry up)は、先に %s を起動します。\n", fs.Arg(0), fs.Arg(1))
+		fmt.Fprintf(a.out, i18n.T("%s を起動するとき(merry up)は、先に %s を起動します。\n", "When %s starts (merry up), %s starts first.\n"), fs.Arg(0), fs.Arg(1))
 		return nil
 	case fs.NArg() != 0 || *remove:
-		return errors.New("プロジェクトを2つ指定してください(例: merry link portal idp)")
+		return errors.New(i18n.T("プロジェクトを2つ指定してください(例: merry link portal idp)", "Give two projects (for example: merry link portal idp)"))
 	}
 	links, err := a.board.ProjectLinks(ctx)
 	if err != nil {
@@ -70,13 +76,13 @@ func (a *app) link(ctx context.Context, args []string) error {
 		return writeJSON(a.out, append([]inventory.Link{}, links...))
 	}
 	if len(links) == 0 {
-		fmt.Fprintln(a.out, "つながりはありません。merry link portal idp で「portal は idp を使う」と覚えます。")
+		fmt.Fprintln(a.out, i18n.T("つながりはありません。merry link portal idp で「portal は idp を使う」と覚えます。", "There are no links. merry link portal idp remembers that portal uses idp."))
 	}
 	ordering := inventory.Ordering(links)
 	for _, l := range links {
 		note := ""
 		if !slices.Contains(ordering, l) {
-			note = "(互いに使うので、起動の順番には使いません)"
+			note = i18n.T("(互いに使うので、起動の順番には使いません)", " (they use each other, so this does not decide which starts first)")
 		}
 		fmt.Fprintf(a.out, "%s → %s%s\n", l.From, l.To, note)
 	}
@@ -86,9 +92,9 @@ func (a *app) link(ctx context.Context, args []string) error {
 	}
 	for i, b := range snap.Bridges {
 		if i == 0 {
-			fmt.Fprintln(a.out, "\nプロジェクトをまたぐコンテナ:")
+			fmt.Fprintln(a.out, i18n.T("\nプロジェクトをまたぐコンテナ:", "\nContainers shared between projects:"))
 		}
-		fmt.Fprintf(a.out, "%s  %s: %s\n", marks[b.Health], b.Container, strings.Join(b.Projects, "、"))
+		fmt.Fprintf(a.out, "%s  %s: %s\n", marks[b.Health], b.Container, strings.Join(b.Projects, i18n.T("、", ", ")))
 	}
 	return nil
 }
@@ -160,7 +166,7 @@ func (a *app) explainUp(ctx context.Context, p envs.Place) bool {
 	for _, c := range found {
 		if r := c.Reason(); !said[r] {
 			if len(said) == 0 { // stands out below the output of docker compose
-				fmt.Fprintln(os.Stderr, "\n✗ 起動できなかった理由:")
+				fmt.Fprintln(os.Stderr, i18n.T("\n✗ 起動できなかった理由:", "\n✗ Why it could not start:"))
 			}
 			said[r] = true
 			fmt.Fprintln(os.Stderr, "  "+r)

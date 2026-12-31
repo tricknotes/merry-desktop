@@ -17,6 +17,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/atomicfile"
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Without a healthcheck the engine only knows that the main process runs. In
@@ -100,10 +101,10 @@ func (u *Usual) observe(open []int, run, config string, started, now time.Time) 
 		since, limit = u.Closed, reopenLimit
 	}
 	if now.Sub(since) < limit {
-		return verdict{health: Starting, reason: fmt.Sprintf("いつもの %s 番のポートが開くのを待っています", portList(u.Ports))}
+		return verdict{health: Starting, reason: fmt.Sprintf(i18n.T("いつもの %s 番のポートが開くのを待っています", "waiting for its usual ports to open: %s"), portList(u.Ports))}
 	}
 	return verdict{health: Warning, closed: u.Ports, reason: fmt.Sprintf(
-		"コンテナは動いていますが、いつも待ち受けている %s 番のポートが閉じています。中のアプリが止まっているかもしれません", portList(u.Ports))}
+		i18n.T("コンテナは動いていますが、いつも待ち受けている %s 番のポートが閉じています。中のアプリが止まっているかもしれません", "the container is running, but the ports it usually listens on are closed: %s. The program inside may have stopped"), portList(u.Ports))}
 }
 
 func portList(ports []int) string {
@@ -111,7 +112,7 @@ func portList(ports []int) string {
 	for i, p := range ports {
 		s[i] = strconv.Itoa(p)
 	}
-	return strings.Join(s, "、")
+	return strings.Join(s, i18n.T("、", ", "))
 }
 
 // PortStore keeps the usual ports of the containers of each engine in a JSON

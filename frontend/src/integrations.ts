@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { call } from "./native";
 
 interface Integration {
@@ -13,7 +14,7 @@ const messageEl = document.querySelector<HTMLParagraphElement>("#integrations-me
 
 function render(items: Integration[]): void {
   if (items.length === 0) {
-    listEl.innerHTML = "<li>連携できる WSL2 のディストリがありません</li>";
+    listEl.innerHTML = `<li>${t("連携できる WSL2 のディストリがありません", "There is no WSL2 distro to integrate with")}</li>`;
     saveEl.disabled = resetEl.disabled = true;
     return;
   }
@@ -26,7 +27,7 @@ function render(items: Integration[]): void {
       box.type = "checkbox";
       box.value = item.name;
       box.checked = item.enabled;
-      label.append(box, ` ${item.name}${item.default ? "(既定のディストリ)" : ""}`);
+      label.append(box, ` ${item.name}${item.default ? t("(既定のディストリ)", " (default distro)") : ""}`);
       li.append(label);
       return li;
     }),
@@ -38,25 +39,25 @@ async function load(): Promise<void> {
 }
 
 async function apply(names: string[] | null, done: string): Promise<void> {
-  messageEl.textContent = "反映しています…";
+  messageEl.textContent = t("反映しています…", "Applying…");
   saveEl.disabled = resetEl.disabled = true;
   try {
     await call("SetIntegrations", names);
     messageEl.textContent = done;
     await load();
   } catch (error) {
-    messageEl.textContent = `反映できませんでした: ${String(error)}`;
+    messageEl.textContent = `${t("反映できませんでした", "Could not apply")}: ${String(error)}`;
     saveEl.disabled = resetEl.disabled = false;
   }
 }
 
 saveEl.addEventListener("click", () => {
   const names = [...listEl.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value);
-  void apply(names, "保存しました。動いているコンテナはそのままです");
+  void apply(names, t("保存しました。動いているコンテナはそのままです", "Saved. Running containers are not affected"));
 });
 
 resetEl.addEventListener("click", () => {
-  void apply(null, "既定(既定のディストリだけ)に戻しました");
+  void apply(null, t("既定(既定のディストリだけ)に戻しました", "Back to the default (only the default distro)"));
 });
 
 export async function initIntegrations(): Promise<void> {

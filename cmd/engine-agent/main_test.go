@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/tricknotes/merry-desktop/internal/engineapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/mux"
 )
 
@@ -214,5 +215,29 @@ func TestPortCheckerAsksTheHost(t *testing.T) {
 	got := portChecker(agent)(context.Background(), []engineapi.PortRequest{{Port: 8080, Proto: "tcp"}})
 	if len(got) != 1 || !strings.Contains(got[0], "8080") {
 		t.Fatalf("warnings = %v", got)
+	}
+}
+
+func TestLanguageComesFromTheHost(t *testing.T) {
+	for reply, want := range map[string]i18n.Lang{"ja": i18n.Japanese, "": ""} {
+		hostEnd, agentEnd := net.Pipe()
+		host, agent := mux.Client(hostEnd), mux.Server(agentEnd)
+		go func() {
+			st, err := host.Accept()
+			if err != nil {
+				return
+			}
+			if string(st.Meta()) == controlLanguage {
+				_, _ = st.Write([]byte(reply))
+			}
+			_ = st.CloseWrite()
+		}()
+		if got := languageOf(agent)(context.Background()); got != want {
+			t.Errorf("host says %q: %q, want %q", reply, got, want)
+		}
+		host.Close()
+		if got := languageOf(agent)(context.Background()); got != i18n.English {
+			t.Errorf("without a host: %q", got)
+		}
 	}
 }

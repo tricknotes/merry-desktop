@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -57,10 +58,10 @@ func alpineURL() string {
 func (b *Backend) CheckHost(ctx context.Context) error {
 	res, err := b.Runner.Run(ctx, "--status")
 	if err != nil {
-		return fmt.Errorf("%w: WSL が見つかりません。管理者に WSL2 の有効化を依頼してください(コマンド: wsl --install --no-distribution)", vm.ErrHostNotReady)
+		return fmt.Errorf(i18n.T("%w: WSL が見つかりません。管理者に WSL2 の有効化を依頼してください(コマンド: wsl --install --no-distribution)", "%w: WSL was not found. Ask your administrator to enable WSL2 (command: wsl --install --no-distribution)"), vm.ErrHostNotReady)
 	}
 	if res.ExitCode != 0 {
-		return fmt.Errorf("%w: WSL2 が使える状態になっていません。管理者に WSL2 の有効化を依頼してください(コマンド: wsl --install --no-distribution)。詳細: %s",
+		return fmt.Errorf(i18n.T("%w: WSL2 が使える状態になっていません。管理者に WSL2 の有効化を依頼してください(コマンド: wsl --install --no-distribution)。詳細: %s", "%w: WSL2 is not ready to use. Ask your administrator to enable WSL2 (command: wsl --install --no-distribution). Details: %s"),
 			vm.ErrHostNotReady, strings.TrimSpace(res.Stdout+res.Stderr))
 	}
 	return nil
@@ -85,17 +86,17 @@ func (b *Backend) Provision(ctx context.Context, network vm.Network, progress fu
 	if ok, err := b.Provisioned(ctx); err != nil {
 		return err
 	} else if ok {
-		progress("VM はすでにあります")
+		progress(i18n.T("VM はすでにあります", "The VM already exists"))
 		return nil
 	}
 
-	progress("Alpine Linux " + alpineVersion + " をダウンロードしています")
+	progress(i18n.T("Alpine Linux "+alpineVersion+" をダウンロードしています", "Downloading Alpine Linux "+alpineVersion))
 	rootfs, err := b.downloadRootfs(ctx, network)
 	if err != nil {
 		return scrubErr(err, network.ProxyURL)
 	}
 
-	progress("VM を作成しています")
+	progress(i18n.T("VM を作成しています", "Creating the VM"))
 	disk := filepath.Join(b.InstallRoot, "disk")
 	if err := os.MkdirAll(disk, 0o755); err != nil {
 		return err
@@ -121,10 +122,10 @@ func (b *Backend) provisionImported(ctx context.Context, network vm.Network, pro
 		return fmt.Errorf("copy setup files: %w", err)
 	}
 	if certCount > 0 {
-		progress(fmt.Sprintf("証明書を %d 件取り込みます", certCount))
+		progress(fmt.Sprintf(i18n.T("証明書を %d 件取り込みます", "Certificates to import: %d"), certCount))
 	}
 
-	progress("Docker Engine " + dockerVersion + " を入れています(数分かかることがあります)")
+	progress(i18n.T("Docker Engine "+dockerVersion+" を入れています(数分かかることがあります)", "Installing Docker Engine "+dockerVersion+" (this can take a few minutes)"))
 	env := map[string]string{
 		"ENGINE_NAME":     b.Distro,
 		"DOCKER_VERSION":  dockerVersion,
@@ -184,7 +185,7 @@ func (b *Backend) downloadRootfs(ctx context.Context, network vm.Network) (strin
 		if network.ProxyURL != "" {
 			u, err := url.Parse(network.ProxyURL)
 			if err != nil {
-				return "", errors.New("プロキシの URL が正しくありません")
+				return "", errors.New(i18n.T("プロキシの URL が正しくありません", "The URL of the proxy is not valid"))
 			}
 			transport.Proxy = http.ProxyURL(u)
 		}

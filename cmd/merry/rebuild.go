@@ -11,10 +11,11 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
-const rebuildUsage = `使い方: merry rebuild [-f ファイル] [-fresh-volumes] サービス...
+var rebuildUsage = i18n.Lazy(`使い方: merry rebuild [-f ファイル] [-fresh-volumes] サービス...
 
 サービスのイメージをビルドし直し、そのサービスのコンテナだけを入れ替えます。
 ほかのサービスは止めません。ビルドに失敗したときは、いまのコンテナが動き続けます。
@@ -22,7 +23,15 @@ const rebuildUsage = `使い方: merry rebuild [-f ファイル] [-fresh-volumes
 
   -fresh-volumes   サービスの匿名ボリューム(node_modules など)も新しくする。
                    いまの中身は引き継がない(古いものは merry clean に出る)
-`
+`, `usage: merry rebuild [-f FILE] [-fresh-volumes] SERVICE...
+
+Builds the images of the services again and replaces only their containers.
+Other services keep running. If the build fails, the current containers keep running too.
+Environment variables work as in merry up.
+
+  -fresh-volumes   also start with new anonymous volumes (such as node_modules).
+                   Their content is not carried over (merry clean lists the old ones)
+`)
 
 // rebuild replaces services of the project in this folder (F-42).
 func (a *app) rebuild(ctx context.Context, args []string) error {
@@ -48,7 +57,7 @@ func (a *app) rebuild(ctx context.Context, args []string) error {
 	cmd := p.place.Compose(host.RebuildArgs(services, host.Scale(before), fresh)...)
 	if err = attached(envs.Script(p.place, p.config, p.view, skip, true, cmd...)); err != nil {
 		if s := a.unknown(ctx, p.place, services); s != "" {
-			fmt.Fprintf(os.Stderr, "\n✗ Compose ファイルに %s というサービスはありません\n", s)
+			fmt.Fprintf(os.Stderr, i18n.T("\n✗ Compose ファイルに %s というサービスはありません\n", "\n✗ The Compose files have no service %s\n"), s)
 		} else if !a.explainUp(ctx, p.place) {
 			explainRebuild(os.Stderr, before, a.running(ctx, p.place), services)
 		}
@@ -80,11 +89,11 @@ func explainRebuild(out io.Writer, before, after inventory.Project, services []s
 			kept = append(kept, s)
 		}
 	}
-	fmt.Fprintln(out, "\n✗ 作り直せませんでした。")
+	fmt.Fprintln(out, i18n.T("\n✗ 作り直せませんでした。", "\n✗ Could not rebuild."))
 	if len(kept) > 0 {
-		fmt.Fprintf(out, "  %s は、前のコンテナのまま動いています。\n", strings.Join(kept, ", "))
+		fmt.Fprintf(out, i18n.T("  %s は、前のコンテナのまま動いています。\n", "  Still running in the previous container: %s\n"), strings.Join(kept, ", "))
 	}
-	fmt.Fprintln(out, "  ビルドの失敗なら、merry builds -failed で失敗した行と出力を見られます。")
+	fmt.Fprintln(out, i18n.T("  ビルドの失敗なら、merry builds -failed で失敗した行と出力を見られます。", "  If the build failed, merry builds -failed shows the failed line and the output."))
 }
 
 func runningIDs(p inventory.Project, service string) []string {
@@ -112,14 +121,14 @@ func rebuildArgs(args []string) (files, services []string, fresh bool, err error
 		case a == "-fresh-volumes" || a == "--fresh-volumes":
 			fresh = true
 		case strings.HasPrefix(a, "-"):
-			return nil, nil, false, fmt.Errorf("%s というオプションはありません\n\n%s", a, rebuildUsage)
+			return nil, nil, false, fmt.Errorf(i18n.T("%s というオプションはありません\n\n%s", "There is no option %s\n\n%s"), a, rebuildUsage)
 		default:
 			services = append(services, a)
 		}
 		args = args[1:]
 	}
 	if len(services) == 0 {
-		return nil, nil, false, errors.New("作り直すサービスを指定してください(例: merry rebuild api)")
+		return nil, nil, false, errors.New(i18n.T("作り直すサービスを指定してください(例: merry rebuild api)", "Give the services to rebuild (for example: merry rebuild api)"))
 	}
 	return files, services, fresh, nil
 }

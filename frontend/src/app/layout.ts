@@ -1,4 +1,5 @@
 // Turns a project into boxes and lines for the picture.
+import { t } from "../i18n";
 import dagre from "@dagrejs/dagre";
 import type { Project, Service, Volume } from "./api";
 
@@ -67,7 +68,7 @@ export function draw(project: Project, volumes: Volume[], showVolumes: boolean):
       for (const m of s.volumes) {
         if (m.type !== "volume") continue;
         const v = short.get(m.name);
-        add({ id: `v:${m.name}`, kind: "volume", label: v?.anonymous ? "(匿名)" : (v?.short ?? m.name), volume: m.name, ...VOLUME });
+        add({ id: `v:${m.name}`, kind: "volume", label: v?.anonymous ? t("(匿名)", "(anonymous)") : (v?.short ?? m.name), volume: m.name, ...VOLUME });
         connect(`s:${s.name}`, `v:${m.name}`, "mount");
       }
     }

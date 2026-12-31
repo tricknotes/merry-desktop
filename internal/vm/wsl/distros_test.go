@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 func TestIntegrationTargets(t *testing.T) {
@@ -106,5 +108,26 @@ func TestAgentNoticesReachTheReceiver(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("no notice")
+	}
+}
+
+func TestAgentLearnsTheLanguage(t *testing.T) {
+	defer i18n.Set(i18n.Current())
+	f := &fakeRunner{state: "Stopped"}
+	b := newTestBackend(t, f)
+	if err := b.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []i18n.Lang{i18n.Japanese, i18n.English} {
+		i18n.Set(want)
+		st, err := f.agents[0].Open([]byte(controlLang))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = st.SetReadDeadline(time.Now().Add(2 * time.Second))
+		if got, err := io.ReadAll(st); err != nil || string(got) != string(want) {
+			t.Errorf("the agent reads %q, %v, want %q", got, err, want)
+		}
+		_ = st.Close()
 	}
 }

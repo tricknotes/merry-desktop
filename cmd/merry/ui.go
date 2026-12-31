@@ -17,13 +17,14 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/devui"
 	"github.com/tricknotes/merry-desktop/internal/folders"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // ui serves the main window to a browser on this machine (F-37).
 func (a *app) ui(ctx context.Context, args []string) error {
 	fset := flag.NewFlagSet("ui", flag.ContinueOnError)
-	addr := fset.String("addr", "127.0.0.1:0", "待ち受けるアドレス(ループバックだけ。ポート 0 は空いているものを使う)")
-	open := fset.Bool("open", true, "ブラウザを開く")
+	addr := fset.String("addr", "127.0.0.1:0", i18n.T("待ち受けるアドレス(ループバックだけ。ポート 0 は空いているものを使う)", "`address` to listen on (loopback only; port 0 takes a free one)"))
+	open := fset.Bool("open", true, i18n.T("ブラウザを開く", "open the browser"))
 	if err := fset.Parse(args); err != nil {
 		return err
 	}
@@ -32,7 +33,7 @@ func (a *app) ui(ctx context.Context, args []string) error {
 		return err
 	}
 	if ip := net.ParseIP(hostName); ip == nil || !ip.IsLoopback() {
-		return errors.New("-addr には 127.0.0.1 のようなループバックのアドレスを指定してください")
+		return errors.New(i18n.T("-addr には 127.0.0.1 のようなループバックのアドレスを指定してください", "Give a loopback address such as 127.0.0.1 for -addr"))
 	}
 	service := appservice.New(nil, a.store, nil)
 	service.Board = a.board
@@ -59,10 +60,10 @@ func (a *app) ui(ctx context.Context, args []string) error {
 
 	url := fmt.Sprintf("http://%s/?token=%s", l.Addr(), srv.Token)
 	fmt.Println(url)
-	fmt.Println("この URL を知っている人は、この PC の Docker を操作できます。Ctrl+C で終わります。")
+	fmt.Println(i18n.T("この URL を知っている人は、この PC の Docker を操作できます。Ctrl+C で終わります。", "Anyone who knows this URL can control Docker on this computer. Press Ctrl+C to stop."))
 	if *open {
 		if err := openBrowser(url); err != nil {
-			fmt.Println("ブラウザを開けませんでした。上の URL を開いてください。")
+			fmt.Println(i18n.T("ブラウザを開けませんでした。上の URL を開いてください。", "Could not open the browser. Open the URL above."))
 		}
 	}
 	<-ctx.Done()

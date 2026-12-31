@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -61,13 +62,13 @@ func (c *Controller) Setup(ctx context.Context, emit func(SetupEvent)) error {
 		return err
 	}
 
-	emit(SetupEvent{Step: vm.StepCheckHost, State: SetupRunning, Message: "WSL2 が使えるか確認しています"})
+	emit(SetupEvent{Step: vm.StepCheckHost, State: SetupRunning, Message: i18n.T("WSL2 が使えるか確認しています", "Checking whether WSL2 can be used")})
 	if err := p.CheckHost(ctx); err != nil {
 		return fail(vm.StepCheckHost, err)
 	}
-	emit(SetupEvent{Step: vm.StepCheckHost, State: SetupDone, Message: "WSL2 を使えます"})
+	emit(SetupEvent{Step: vm.StepCheckHost, State: SetupDone, Message: i18n.T("WSL2 を使えます", "WSL2 can be used")})
 
-	emit(SetupEvent{Step: vm.StepNetwork, State: SetupRunning, Message: "プロキシと証明書の設定を読み取っています"})
+	emit(SetupEvent{Step: vm.StepNetwork, State: SetupRunning, Message: i18n.T("プロキシと証明書の設定を読み取っています", "Reading the proxy and certificate settings")})
 	network, err := p.DetectNetwork(ctx)
 	if err != nil {
 		return fail(vm.StepNetwork, err)
@@ -79,40 +80,40 @@ func (c *Controller) Setup(ctx context.Context, emit func(SetupEvent)) error {
 		return fail(vm.StepCreate, err)
 	}
 	if provisioned {
-		emit(SetupEvent{Step: vm.StepCreate, State: SetupSkipped, Message: "VM はすでにあります"})
+		emit(SetupEvent{Step: vm.StepCreate, State: SetupSkipped, Message: i18n.T("VM はすでにあります", "The VM already exists")})
 	} else {
-		emit(SetupEvent{Step: vm.StepCreate, State: SetupRunning, Message: "VM を作成しています"})
+		emit(SetupEvent{Step: vm.StepCreate, State: SetupRunning, Message: i18n.T("VM を作成しています", "Creating the VM")})
 		progress := func(line string) { emit(SetupEvent{Step: vm.StepCreate, State: SetupRunning, Message: line}) }
 		if err := p.Provision(ctx, network, progress); err != nil {
 			return fail(vm.StepCreate, err)
 		}
-		emit(SetupEvent{Step: vm.StepCreate, State: SetupDone, Message: "VM を作成しました"})
+		emit(SetupEvent{Step: vm.StepCreate, State: SetupDone, Message: i18n.T("VM を作成しました", "The VM was created")})
 	}
 
-	emit(SetupEvent{Step: vm.StepStart, State: SetupRunning, Message: "VM を起動しています"})
+	emit(SetupEvent{Step: vm.StepStart, State: SetupRunning, Message: i18n.T("VM を起動しています", "Starting the VM")})
 	c.start(ctx)
 	if s := c.Snapshot(); s.Status != vm.StatusRunning {
 		return fail(vm.StepStart, errors.New(s.Message))
 	}
-	emit(SetupEvent{Step: vm.StepStart, State: SetupDone, Message: "VM が起動しました"})
+	emit(SetupEvent{Step: vm.StepStart, State: SetupDone, Message: i18n.T("VM が起動しました", "The VM started")})
 
-	emit(SetupEvent{Step: vm.StepVerify, State: SetupRunning, Message: "hello-world を実行しています"})
+	emit(SetupEvent{Step: vm.StepVerify, State: SetupRunning, Message: i18n.T("hello-world を実行しています", "Running hello-world")})
 	res, err := c.backend.Exec(ctx, helloWorld)
 	if err != nil {
 		return fail(vm.StepVerify, err)
 	}
 	if res.ExitCode != 0 || !strings.Contains(res.Stdout, "Hello from Docker!") {
-		return fail(vm.StepVerify, fmt.Errorf("hello-world が失敗しました(終了コード %d): %s", res.ExitCode, lastLine(res.Stderr+res.Stdout)))
+		return fail(vm.StepVerify, fmt.Errorf(i18n.T("hello-world が失敗しました(終了コード %d): %s", "hello-world failed (exit code %d): %s"), res.ExitCode, lastLine(res.Stderr+res.Stdout)))
 	}
-	emit(SetupEvent{Step: vm.StepVerify, State: SetupDone, Message: "hello-world が動きました"})
+	emit(SetupEvent{Step: vm.StepVerify, State: SetupDone, Message: i18n.T("hello-world が動きました", "hello-world worked")})
 
 	if h, ok := c.backend.(vm.HostIntegrator); ok && !c.SkipHostIntegration {
-		emit(SetupEvent{Step: vm.StepHostCLI, State: SetupRunning, Message: "ターミナルから docker を使えるようにしています"})
+		emit(SetupEvent{Step: vm.StepHostCLI, State: SetupRunning, Message: i18n.T("ターミナルから docker を使えるようにしています", "Making docker available in terminals")})
 		progress := func(line string) { emit(SetupEvent{Step: vm.StepHostCLI, State: SetupRunning, Message: line}) }
 		if err := h.IntegrateHost(ctx, network, progress); err != nil {
 			return fail(vm.StepHostCLI, err)
 		}
-		emit(SetupEvent{Step: vm.StepHostCLI, State: SetupDone, Message: "新しいターミナルで docker と docker compose を使えます"})
+		emit(SetupEvent{Step: vm.StepHostCLI, State: SetupDone, Message: i18n.T("新しいターミナルで docker と docker compose を使えます", "docker and docker compose are available in new terminals")})
 	}
 	return nil
 }
@@ -128,7 +129,7 @@ func (c *Controller) Recreate(ctx context.Context, emit func(SetupEvent)) error 
 		return vm.ErrNotSupported
 	}
 	c.begin()
-	emit(SetupEvent{Step: vm.StepCreate, State: SetupRunning, Message: "いまの VM を削除しています"})
+	emit(SetupEvent{Step: vm.StepCreate, State: SetupRunning, Message: i18n.T("いまの VM を削除しています", "Deleting the current VM")})
 	err := p.Destroy(ctx)
 	if err == nil {
 		c.setStatus(vm.StatusStopped, "")
@@ -144,17 +145,17 @@ func (c *Controller) Recreate(ctx context.Context, emit func(SetupEvent)) error 
 }
 
 func describeNetwork(n vm.Network) string {
-	parts := []string{"プロキシ: なし"}
+	parts := []string{i18n.T("プロキシ: なし", "Proxy: none")}
 	if n.ProxyURL != "" {
-		parts[0] = "プロキシ: あり"
+		parts[0] = i18n.T("プロキシ: あり", "Proxy: set")
 	}
 	if certs := bytes.Count(n.CACertsPEM, []byte("BEGIN CERTIFICATE")); certs > 0 {
-		parts = append(parts, fmt.Sprintf("取り込む証明書: %d 件", certs))
+		parts = append(parts, fmt.Sprintf(i18n.T("取り込む証明書: %d 件", "Certificates to import: %d"), certs))
 	}
 	if n.Note != "" {
 		parts = append(parts, n.Note)
 	}
-	return strings.Join(parts, "、")
+	return strings.Join(parts, i18n.T("、", ", "))
 }
 
 func setupMessage(err error) string {

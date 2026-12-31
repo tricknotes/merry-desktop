@@ -1,23 +1,24 @@
+import { count, t } from "../i18n";
 import type { Health, Kind, Need, Port, Project } from "./api";
 
 export const HEALTH_LABEL: Record<Health, string> = {
-  ok: "正常",
-  starting: "準備中",
-  warning: "注意",
-  failed: "異常",
-  done: "完了",
-  stopped: "停止",
+  ok: t("正常", "OK"),
+  starting: t("準備中", "Starting"),
+  warning: t("注意", "Warning"),
+  failed: t("異常", "Failed"),
+  done: t("完了", "Done"),
+  stopped: t("停止", "Stopped"),
 };
 
 /** Of a container that runs, when nothing tells about the program inside. */
-export const UNCHECKED_LABEL = "動作中(healthcheck なし)";
+export const UNCHECKED_LABEL = t("動作中(healthcheck なし)", "Running (no healthcheck)");
 
 export const KIND_LABEL: Record<Kind, string> = {
-  container: "コンテナ",
-  volume: "ボリューム",
-  network: "ネットワーク",
-  image: "イメージ",
-  buildCache: "ビルドキャッシュ",
+  container: t("コンテナ", "Container"),
+  volume: t("ボリューム", "Volume"),
+  network: t("ネットワーク", "Network"),
+  image: t("イメージ", "Image"),
+  buildCache: t("ビルドキャッシュ", "Build cache"),
 };
 
 /** Sizes in decimal units, as the docker CLI prints them. */
@@ -36,18 +37,21 @@ export function bytes(n: number): string {
 /** Zero times of Go are in the year 1. */
 export const known = (time: string): boolean => new Date(time).getTime() > 0;
 
+const past = (n: number, unit: string): string => t(`${n} ${unit}前`, `${count(n, unit)} ago`);
+
 export function ago(time: string, now = Date.now()): string {
   if (!known(time)) return "";
   const s = Math.max(0, (now - new Date(time).getTime()) / 1000);
-  if (s < 60) return "たった今";
-  if (s < 3600) return `${Math.floor(s / 60)} 分前`;
-  if (s < 86400) return `${Math.floor(s / 3600)} 時間前`;
-  return `${Math.floor(s / 86400)} 日前`;
+  if (s < 60) return t("たった今", "just now");
+  if (s < 3600) return past(Math.floor(s / 60), t("分", "minute"));
+  if (s < 86400) return past(Math.floor(s / 3600), t("時間", "hour"));
+  return past(Math.floor(s / 86400), t("日", "day"));
 }
 
 export function duration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)} 秒`;
-  return `${Math.floor(seconds / 60)} 分 ${Math.floor(seconds % 60)} 秒`;
+  if (seconds < 60) return t(`${seconds.toFixed(1)} 秒`, `${seconds.toFixed(1)} s`);
+  const [m, s] = [Math.floor(seconds / 60), Math.floor(seconds % 60)];
+  return t(`${m} 分 ${s} 秒`, `${m} min ${s} s`);
 }
 
 /** What the project is linked to and cannot use now. */

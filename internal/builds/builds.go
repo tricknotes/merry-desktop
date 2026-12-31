@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Status is how a build ended.
@@ -78,7 +80,7 @@ type Step struct {
 }
 
 // ErrNoHistory means that this docker buildx is too old, or not there.
-var ErrNoHistory = errors.New("ビルドの履歴を読めません。履歴に対応した docker buildx が必要です(docker buildx history ls を試してください)")
+var ErrNoHistory = i18n.Error("ビルドの履歴を読めません。履歴に対応した docker buildx が必要です(docker buildx history ls を試してください)", "Cannot read the build history. It needs a docker buildx that supports it (try docker buildx history ls)")
 
 // History reads builds with docker.
 type History struct {
@@ -164,7 +166,7 @@ func (h *History) Hide(ctx context.Context, project, dir, text string) string {
 func (h *History) records(ctx context.Context, project, dir string) ([]record, error) {
 	out, err := h.Docker(ctx, "buildx", "history", "ls", "--format", "json", "--no-trunc")
 	if errors.Is(err, exec.ErrNotFound) {
-		return nil, errors.New("docker コマンドが見つからないので、ビルドの履歴を読めません")
+		return nil, errors.New(i18n.T("docker コマンドが見つからないので、ビルドの履歴を読めません", "Cannot read the build history, because the docker command was not found"))
 	}
 	if err != nil {
 		if s := string(out); strings.Contains(s, "unknown command") || strings.Contains(s, "unknown flag") || strings.Contains(s, "not a docker command") ||
@@ -296,12 +298,12 @@ func tidy(name string) string { return strings.Join(strings.Fields(name), " ") }
 // Steps returns the steps of a build in the order they ran, with their output.
 func (h *History) Steps(ctx context.Context, ref string) ([]Step, error) {
 	if !validRef.MatchString(ref) {
-		return nil, errors.New("ビルドの番号ではありません: " + ref)
+		return nil, errors.New(i18n.T("ビルドの番号ではありません: ", "Not a build ID: ") + ref)
 	}
 	// Without the record it is not known what to hide.
 	r, err := h.inspect(ctx, ref)
 	if err != nil {
-		return nil, errors.New("このビルドの記録を読めません: " + err.Error())
+		return nil, errors.New(i18n.T("このビルドの記録を読めません: ", "Cannot read the record of this build: ") + err.Error())
 	}
 	mask := r.masker()
 	out, err := h.Docker(ctx, "buildx", "history", "logs", ref, "--progress", "rawjson")

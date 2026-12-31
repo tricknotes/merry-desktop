@@ -3,6 +3,8 @@
 // `merry-dev ui`, internal/devui) it goes over HTTP; that page is opened with
 // ?token=..., which is kept for the session so that links between pages work.
 
+import { t } from "./i18n";
+
 const SERVICE = "github.com/tricknotes/merry-desktop/internal/appservice.Service";
 const TOKEN_KEY = "merry-dev-token";
 
@@ -63,7 +65,7 @@ export function showDevNav(): void {
   if (new URLSearchParams(location.search).has("window")) return;
   const nav = document.createElement("nav");
   nav.className = "dev-nav";
-  nav.innerHTML = '<a href="/">← 戻る</a> | <a href="/settings.html">VM の設定</a> | <a href="/setup.html">セットアップ</a>';
+  nav.innerHTML = `<a href="/">${t("← 戻る", "← Back")}</a> | <a href="/settings.html">${t("VM の設定", "VM settings")}</a> | <a href="/setup.html">${t("セットアップ", "Setup")}</a>`;
   document.body.prepend(nav);
 }
 
@@ -74,7 +76,7 @@ export function showNotices(): void {
     box.className = "notice";
     box.textContent = String(data);
     box.addEventListener("click", () => box.remove());
-    box.title = "クリックで閉じる";
+    box.title = t("クリックで閉じる", "Click to close");
     document.querySelector("main")?.prepend(box);
   });
 }

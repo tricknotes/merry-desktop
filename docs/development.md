@@ -47,7 +47,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | パス | 中身 |
 | --- | --- |
 | `cmd/merry-desktop/` | アプリ本体(Wails v3)。ウィンドウ、トレイ、OS ごとのバックエンドの選択 |
-| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`rebuild`、`wait`、`why`、`builds`、`shell`、`snapshot`、`env`、`link`、`clean`。F-37〜F-46) |
+| `cmd/merry/` | 同じ中身のコマンド(`ui`、`status`、`up`、`rebuild`、`wait`、`why`、`builds`、`shell`、`snapshot`、`env`、`link`、`clean`、`lang`。F-37〜F-47) |
 | `build/package/` | 配布物の作成と、CI での起動確認(`smoke.*`) |
 | `cmd/engine-agent/` | VM の中で動く Linux 用の中継。アプリに埋め込み、起動時に VM へ入れる |
 | `internal/core/` | OS に依存しないコア。状態、操作の直列化、セットアップ、リソース、ログイン、診断 |
@@ -66,6 +66,8 @@ docker compose run --rm builder make build  # ビルドだけ
 | `internal/engineapi/` | Engine API の中継、バインドマウントのパス変換、コンテナへのプロキシの受け渡し |
 | `internal/diag/` | 診断レポートの zip と、秘密情報の除去 |
 | `internal/settings/`、`internal/applog/` | アプリの設定(JSON)とログファイル |
+| `internal/i18n/` | 日英の文言(F-47) |
+| `internal/language/` | PC の言語を調べる(F-47) |
 | `internal/appinfo/` | アプリ名などの名前 |
 | `internal/appservice/` | 画面から呼ぶメソッド。アプリ(Wails)と開発用 UI(HTTP)で共通 |
 | `internal/devui/` | 開発用 UI の HTTP サーバー(`merry-dev ui`) |
@@ -85,6 +87,14 @@ docker compose run --rm builder make build  # ビルドだけ
 | F-12 | `internal/core/registry.go`、`internal/vm/wsl/hostcli.go`(`Login`) |
 | F-14 | `internal/core/diagnostics.go`、`internal/diag`、`internal/vm/wsl/diagnostics.go` |
 | I-09 | `internal/engineapi/warnings.go`(作成の応答の警告)、engine-agent の通知(`notice:`)、アプリの Windows 通知 |
+
+## 文言を足すとき
+
+利用者に見える文言は、日本語と英語を並べて書く(F-47)。
+
+- Go は `i18n.T("日本語", "English")`。パッケージの変数や、比べるためのエラーは、言語が決まる前に作られるので、`i18n.Lazy` と `i18n.Error` を使う。
+- 画面は `frontend/src/i18n.ts` の `t("日本語", "English")`。HTML に直接書くものは、`lang="ja"` と `lang="en"` の要素を並べる。
+- 片方しかない文言と、書式の引数が合わないものは、`internal/i18n/source_test.go` が見つける。
 
 ## 実機で試すとき
 

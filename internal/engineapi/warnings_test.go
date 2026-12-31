@@ -7,21 +7,23 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 func TestSlowBindWarnings(t *testing.T) {
 	body := `{"HostConfig":{"Binds":["C:\\proj:/src","C:\\proj:/again","data:/var/db","\\\\wsl$\\Ubuntu\\home\\me:/fast"],
 		"Mounts":[{"Type":"bind","Source":"D:\\cache","Target":"/cache"},{"Type":"volume","Source":"v","Target":"/v"}]}}`
-	got := SlowBindWarnings([]byte(body), WindowsPaths("/mnt/wsl/e/distros"))
+	got := SlowBindWarnings([]byte(body), WindowsPaths("/mnt/wsl/e/distros"), i18n.Current)
 	if len(got) != 2 || !strings.HasPrefix(got[0], `C:\proj は`) || !strings.HasPrefix(got[1], `D:\cache は`) {
 		t.Fatalf("windows client warnings = %q", got)
 	}
 	// From a distro: /mnt/c is slow, its own home is not.
-	got = SlowBindWarnings([]byte(`{"HostConfig":{"Binds":["/mnt/c/Users/me/proj:/src","/home/me/proj:/fast"]}}`), DistroPaths("/mnt/wsl/e/distros", "Ubuntu"))
+	got = SlowBindWarnings([]byte(`{"HostConfig":{"Binds":["/mnt/c/Users/me/proj:/src","/home/me/proj:/fast"]}}`), DistroPaths("/mnt/wsl/e/distros", "Ubuntu"), i18n.Current)
 	if len(got) != 1 || !strings.HasPrefix(got[0], "/mnt/c/Users/me/proj は") {
 		t.Fatalf("distro client warnings = %q", got)
 	}
-	if got := SlowBindWarnings([]byte(`{"Image":"x"}`), nil); got != nil {
+	if got := SlowBindWarnings([]byte(`{"Image":"x"}`), nil, i18n.Current); got != nil {
 		t.Errorf("no binds: %q", got)
 	}
 }

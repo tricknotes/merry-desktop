@@ -9,6 +9,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Kind is a kind of thing that can be removed.
@@ -135,11 +136,11 @@ func (pl *planner) image(i Image) Item {
 		id := strings.TrimPrefix(i.ID, "sha256:")
 		item.Name = id[:min(12, len(id))]
 		if i.Project != "" {
-			item.Detail = joinNonEmpty(i.Project+" でビルド", item.Detail)
+			item.Detail = joinNonEmpty(i18n.T(i.Project+" でビルド", "built by "+i.Project), item.Detail)
 		}
 	}
 	if item.Size == 0 && i.Size > 0 {
-		item.Detail = joinNonEmpty(item.Detail, "中身はほかのイメージと共有")
+		item.Detail = joinNonEmpty(item.Detail, i18n.T("中身はほかのイメージと共有", "shares its content with other images"))
 	}
 	return item
 }
@@ -176,8 +177,8 @@ func (pl *planner) networksOf(g *Group, p Project) {
 // everything offers all that belongs to the project and that nobody else uses.
 func (pl *planner) everything(p Project) Group {
 	g := Group{Title: p.Name, Project: p.Name, Detail: p.Dir}
-	if used := agoDetail(p.LastUsed, pl.now, "最後の使用"); used != "" && !p.Active() {
-		g.Detail += "(" + used + ")"
+	if used := agoDetail(p.LastUsed, pl.now, i18n.T("最後の使用", "last used")); used != "" && !p.Active() {
+		g.Detail += i18n.Paren(used)
 	}
 	own := map[string]bool{}
 	for _, c := range p.Containers() {
@@ -245,14 +246,14 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 	take, networksOf := pl.take, pl.networksOf
 	volumes, volumeItem, imageItem, containerItem := pl.volumes, pl.volume, pl.image, pl.container
 
-	gone := Section{ID: SectionGone, Preselect: true, Title: "フォルダがなくなったプロジェクト",
-		Why: "Compose を起動したフォルダ(git worktree など)が、もうありません。"}
-	unused := Section{ID: SectionUnused, Preselect: true, Title: "使われていないもの",
-		Why: "どのコンテナも使っておらず、必要になれば自動で作り直されます。"}
-	running := Section{ID: SectionRunning, Title: "フォルダがないのに動いているプロジェクト",
-		Why: "選ぶと、停止してから削除します。"}
-	review := Section{ID: SectionReview, Title: "確かめてから消すもの",
-		Why: "使っていないようですが、必要かどうかはアプリには分かりません。"}
+	gone := Section{ID: SectionGone, Preselect: true, Title: i18n.T("フォルダがなくなったプロジェクト", "Projects whose folder is gone"),
+		Why: i18n.T("Compose を起動したフォルダ(git worktree など)が、もうありません。", "The folder that Compose was started from (such as a git worktree) does not exist any more.")}
+	unused := Section{ID: SectionUnused, Preselect: true, Title: i18n.T("使われていないもの", "Unused"),
+		Why: i18n.T("どのコンテナも使っておらず、必要になれば自動で作り直されます。", "No container uses these, and they are created again when needed.")}
+	running := Section{ID: SectionRunning, Title: i18n.T("フォルダがないのに動いているプロジェクト", "Running projects whose folder is gone"),
+		Why: i18n.T("選ぶと、停止してから削除します。", "If you pick these, they are stopped and then removed.")}
+	review := Section{ID: SectionReview, Title: i18n.T("確かめてから消すもの", "Check before removing"),
+		Why: i18n.T("使っていないようですが、必要かどうかはアプリには分かりません。", "These look unused, but the app cannot tell whether you need them.")}
 
 	for _, p := range snap.Projects {
 		if p.Folder.State != folders.Missing {
@@ -269,7 +270,7 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 		}
 	}
 
-	cache := Group{Title: "ビルドキャッシュ", Detail: "次のビルドが、一度だけ遅くなります"}
+	cache := Group{Title: i18n.T("ビルドキャッシュ", "Build cache"), Detail: i18n.T("次のビルドが、一度だけ遅くなります", "The next build is slower, once")}
 	var cacheSize int64
 	cacheCount := 0
 	for _, b := range usage.BuildCache {
@@ -281,21 +282,21 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 		}
 	}
 	if cacheCount > 0 {
-		take(&cache, Item{Kind: KindBuildCache, ID: "all", Name: fmt.Sprintf("%d 件", cacheCount), Size: cacheSize})
+		take(&cache, Item{Kind: KindBuildCache, ID: "all", Name: fmt.Sprintf(i18n.T("%d 件", "entries: %d"), cacheCount), Size: cacheSize})
 	}
-	dangling := Group{Title: "タグのないイメージ", Detail: "作り直されて、名前を失ったイメージです"}
+	dangling := Group{Title: i18n.T("タグのないイメージ", "Untagged images"), Detail: i18n.T("作り直されて、名前を失ったイメージです", "They were replaced by a newer build and lost their name")}
 	for _, i := range snap.Images {
 		if len(i.Tags) == 0 && len(i.UsedBy) == 0 {
 			take(&dangling, imageItem(i))
 		}
 	}
-	anonymous := Group{Title: "匿名ボリューム", Detail: "名前をつけずに作られ、持ち主のコンテナがもうありません"}
+	anonymous := Group{Title: i18n.T("匿名ボリューム", "Anonymous volumes"), Detail: i18n.T("名前をつけずに作られ、持ち主のコンテナがもうありません", "They were created without a name, and their containers are gone")}
 	for _, v := range snap.Volumes {
 		if v.Anonymous && len(v.UsedBy) == 0 {
 			take(&anonymous, volumeItem(v))
 		}
 	}
-	idleNetworks := Group{Title: "ネットワーク", Detail: "つながっているコンテナがありません。docker compose up で作り直されます"}
+	idleNetworks := Group{Title: i18n.T("ネットワーク", "Networks"), Detail: i18n.T("つながっているコンテナがありません。docker compose up で作り直されます", "No container is connected. docker compose up creates them again")}
 	for _, n := range snap.Networks {
 		if n.Project != "" && len(n.UsedBy) == 0 {
 			take(&idleNetworks, Item{Kind: KindNetwork, ID: n.ID, Name: n.Name, Size: -1})
@@ -308,14 +309,14 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 		if len(cs) == 0 || p.Active() || now.Sub(p.LastUsed) < unusedFor {
 			continue
 		}
-		g := Group{Title: "止まっているプロジェクト: " + p.Name, Project: p.Name, Detail: joinNonEmpty(agoDetail(p.LastUsed, now, "最後の使用"), p.Dir)}
+		g := Group{Title: i18n.T("止まっているプロジェクト: ", "Stopped project: ") + p.Name, Project: p.Name, Detail: joinNonEmpty(agoDetail(p.LastUsed, now, i18n.T("最後の使用", "last used")), p.Dir)}
 		for _, c := range cs {
 			take(&g, containerItem(c))
 		}
 		networksOf(&g, p)
 		review.Groups = append(review.Groups, keep(g)...)
 	}
-	loose := Group{Title: "止まっているコンテナ", Detail: "7日以上前に止まった、Compose 以外のコンテナです"}
+	loose := Group{Title: i18n.T("止まっているコンテナ", "Stopped containers"), Detail: i18n.T("7日以上前に止まった、Compose 以外のコンテナです", "Outside Compose, stopped at least 7 days ago")}
 	for _, c := range snap.Loose {
 		last := c.Finished
 		if last.IsZero() {
@@ -330,19 +331,19 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 		if len(p.Containers()) > 0 {
 			continue
 		}
-		g := Group{Title: "コンテナがないプロジェクトのボリューム: " + p.Name, Project: p.Name}
+		g := Group{Title: i18n.T("コンテナがないプロジェクトのボリューム: ", "Volumes of a project without containers: ") + p.Name, Project: p.Name}
 		switch {
 		case p.Dir != "" && p.Folder.State == folders.Exists:
-			g.Detail = "フォルダはあります: " + p.Dir
+			g.Detail = i18n.T("フォルダはあります: ", "The folder exists: ") + p.Dir
 		case p.Dir != "":
-			g.Detail = "フォルダがあるか確かめられません: " + p.Dir
+			g.Detail = i18n.T("フォルダがあるか確かめられません: ", "Cannot tell whether the folder exists: ") + p.Dir
 		case places == nil:
 		case len(places.Dirs[p.Name]) > 0:
-			g.Detail = "同じ名前のフォルダがあります: " + strings.Join(places.Dirs[p.Name], "、")
+			g.Detail = i18n.T("同じ名前のフォルダがあります: ", "There is a folder with the same name: ") + strings.Join(places.Dirs[p.Name], i18n.T("、", ", "))
 		case !places.Complete:
-			g.Detail = "フォルダが多く、同じ名前のプロジェクトがあるかを探しきれませんでした"
+			g.Detail = i18n.T("フォルダが多く、同じ名前のプロジェクトがあるかを探しきれませんでした", "There are too many folders to look for a project with the same name in all of them")
 		default:
-			g.Detail = "同じ名前の Compose プロジェクトは、ホームフォルダに見つかりませんでした"
+			g.Detail = i18n.T("同じ名前の Compose プロジェクトは、ホームフォルダに見つかりませんでした", "No Compose project with the same name was found in your home folder")
 		}
 		for _, name := range p.Volumes {
 			if v := volumes[name]; len(v.UsedBy) == 0 {
@@ -351,13 +352,13 @@ func PlanCleanup(snap Snapshot, usage dockerapi.DiskUsage, places *Places, now t
 		}
 		review.Groups = append(review.Groups, keep(g)...)
 	}
-	named := Group{Title: "使われていないボリューム", Detail: "Compose 以外で作られた、名前つきのボリュームです"}
+	named := Group{Title: i18n.T("使われていないボリューム", "Unused volumes"), Detail: i18n.T("Compose 以外で作られた、名前つきのボリュームです", "Named volumes that were created outside Compose")}
 	for _, v := range snap.Volumes {
 		if v.Project == "" && len(v.UsedBy) == 0 {
 			take(&named, volumeItem(v))
 		}
 	}
-	images := Group{Title: "使われていないイメージ", Detail: "必要になれば、もう一度 pull かビルドをします"}
+	images := Group{Title: i18n.T("使われていないイメージ", "Unused images"), Detail: i18n.T("必要になれば、もう一度 pull かビルドをします", "They are pulled or built again when needed")}
 	for _, i := range snap.Images {
 		if len(i.UsedBy) == 0 {
 			take(&images, imageItem(i))
@@ -388,7 +389,7 @@ func keep(groups ...Group) []Group {
 	return out
 }
 
-func createdDetail(t, now time.Time) string { return agoDetail(t, now, "作成") }
+func createdDetail(t, now time.Time) string { return agoDetail(t, now, i18n.T("作成", "created")) }
 
 func agoDetail(t, now time.Time, what string) string {
 	if t.IsZero() || t.Unix() <= 0 {
@@ -396,11 +397,11 @@ func agoDetail(t, now time.Time, what string) string {
 	}
 	days := int(now.Sub(t).Hours() / 24)
 	if days < 1 {
-		return what + ": 今日"
+		return what + i18n.T(": 今日", ": today")
 	}
-	return fmt.Sprintf("%s: %d 日前", what, days)
+	return what + ": " + i18n.T(fmt.Sprintf("%d 日前", days), i18n.Count(days, "day")+" ago")
 }
 
 func joinNonEmpty(parts ...string) string {
-	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "、")
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), i18n.T("、", ", "))
 }

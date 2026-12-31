@@ -8,6 +8,12 @@ cp -R "/tmp/merry-image/Merry Desktop.app" /Applications/
 hdiutil detach -quiet /tmp/merry-image
 app="/Applications/Merry Desktop.app"
 "$app/Contents/MacOS/merry" version
+# The language of the system settings, as for an app without a locale (F-47).
+language() { env -u LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE "$app/Contents/MacOS/merry" lang; }
+defaults write -g AppleLanguages -array ja-JP en-US
+language | grep '日本語'
+defaults write -g AppleLanguages -array en-US ja-JP
+language | grep 'English'
 open "$app"
 log="$HOME/Library/Caches/merry-desktop/logs/app.log"
 i=0

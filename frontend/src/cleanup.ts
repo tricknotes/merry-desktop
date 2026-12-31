@@ -1,3 +1,4 @@
+import { count, t } from "./i18n";
 import { call } from "./native";
 
 interface CleanupItem {
@@ -33,16 +34,16 @@ function formatBytes(n: number): string {
 
 function describe(item: CleanupItem): string {
   const parts = [item.name, formatBytes(item.sizeBytes)];
-  if (item.project) parts.push(`プロジェクト ${item.project}`);
+  if (item.project) parts.push(t(`プロジェクト ${item.project}`, `project ${item.project}`));
   if (item.detail) parts.push(item.detail);
-  return parts.join(" ・ ");
+  return parts.join(t(" ・ ", " · "));
 }
 
 /** Fills a list; with checkboxes when the items can be removed here. */
 function fill(list: HTMLUListElement, items: CleanupItem[], selectable: boolean): void {
   if (items.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "ありません";
+    li.textContent = t("ありません", "None");
     list.replaceChildren(li);
     return;
   }
@@ -72,7 +73,7 @@ const checked = (list: HTMLUListElement): string[] =>
 
 async function load(): Promise<void> {
   loadEl.disabled = true;
-  messageEl.textContent = "調べています…";
+  messageEl.textContent = t("調べています…", "Checking…");
   try {
     const r = await call<CleanupReport>("CleanupCandidates");
     fill(containersEl, r.containers, true);
@@ -80,7 +81,7 @@ async function load(): Promise<void> {
     fill(volumesEl, r.volumes, false);
     removeEl.disabled = r.containers.length + r.images.length === 0;
     box.hidden = false;
-    messageEl.textContent = `ビルドキャッシュは ${formatBytes(r.buildCacheBytes)}(自動の整理の対象)。`;
+    messageEl.textContent = t(`ビルドキャッシュは ${formatBytes(r.buildCacheBytes)}(自動の整理の対象)。`, `The build cache takes ${formatBytes(r.buildCacheBytes)} (covered by the automatic cleanup).`);
   } catch (error) {
     box.hidden = true;
     messageEl.textContent = String(error);
@@ -93,18 +94,21 @@ removeEl.addEventListener("click", async () => {
   const containers = checked(containersEl);
   const images = checked(imagesEl);
   if (containers.length + images.length === 0) {
-    messageEl.textContent = "削除するものを選んでください。";
+    messageEl.textContent = t("削除するものを選んでください。", "Choose what to remove.");
     return;
   }
   const ok = window.confirm(
-    `コンテナ ${containers.length} 個とイメージ ${images.length} 個を削除します。元には戻せません。よろしいですか?`,
+    t(
+      `コンテナ ${containers.length} 個とイメージ ${images.length} 個を削除します。元には戻せません。よろしいですか?`,
+      `This removes ${count(containers.length, "container")} and ${count(images.length, "image")} and cannot be undone. Continue?`,
+    ),
   );
   if (!ok) return;
   removeEl.disabled = true;
   try {
     await call("RemoveUnused", containers, images);
     await load();
-    messageEl.textContent = "削除しました。" + messageEl.textContent;
+    messageEl.textContent = t("削除しました。", "Removed. ") + messageEl.textContent;
   } catch (error) {
     messageEl.textContent = String(error);
     removeEl.disabled = false;

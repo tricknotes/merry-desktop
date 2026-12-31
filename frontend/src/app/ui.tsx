@@ -1,6 +1,7 @@
 // Small parts used on several pages.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../i18n";
 import type { Folder, Health, Port, Project } from "./api";
 import { HEALTH_LABEL, UNCHECKED_LABEL, portURL, publicPorts, shortDir } from "./format";
 import { openURL } from "../native";
@@ -41,7 +42,7 @@ export function Ports({ ports }: { ports: Port[] }) {
           <a
             class="port"
             href={portURL(p)}
-            title={`${portURL(p)} を開く(コンテナのポート ${p.private})`}
+            title={t(`${portURL(p)} を開く(コンテナのポート ${p.private})`, `Open ${portURL(p)} (port ${p.private} of the container)`)}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -62,11 +63,11 @@ export function Ports({ ports }: { ports: Port[] }) {
 
 export function FolderLine({ project }: { project: Project }) {
   const f: Folder = project.folder;
-  if (!project.dir) return <span class="muted">フォルダは分かりません</span>;
+  if (!project.dir) return <span class="muted">{t("フォルダは分かりません", "Folder not known")}</span>;
   return (
     <span class="folder" title={project.dir}>
       <span class={f.state === "missing" ? "dir gone" : "dir"}>{shortDir(project.dir)}</span>
-      {f.state === "missing" && <span class="tag bad">フォルダなし</span>}
+      {f.state === "missing" && <span class="tag bad">{t("フォルダなし", "folder is gone")}</span>}
       {f.worktree && <span class="tag">worktree</span>}
       {f.branch && <span class="tag branch">{f.branch}</span>}
     </span>

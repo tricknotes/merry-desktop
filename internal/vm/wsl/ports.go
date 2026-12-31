@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/engineapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/proc"
 )
 
@@ -41,13 +42,13 @@ func (b *Backend) portWarnings(ctx context.Context, ports []engineapi.PortReques
 		}
 		owner := fmt.Sprintf("PID %d", l.PID)
 		if l.Process != "" {
-			owner = fmt.Sprintf("%s、PID %d", l.Process, l.PID)
+			owner = fmt.Sprintf(i18n.T("%s、PID %d", "%s, PID %d"), l.Process, l.PID)
 		}
 		if strings.EqualFold(l.Process, "wslrelay.exe") {
-			owner = "WSL の中のほかのサービス"
+			owner = i18n.T("WSL の中のほかのサービス", "another service inside WSL")
 		}
 		warnings = append(warnings, fmt.Sprintf(
-			"ポート %d/%s は Windows で既に使われています(%s)。コンテナは起動しますが、Windows の localhost:%d からはこのコンテナにつながりません。",
+			i18n.T("ポート %d/%s は Windows で既に使われています(%s)。コンテナは起動しますが、Windows の localhost:%d からはこのコンテナにつながりません。", "Port %d/%s is already in use on Windows (%s). The container starts, but localhost:%d on Windows does not reach it."),
 			p.Port, p.Proto, owner, p.Port))
 	}
 	return warnings

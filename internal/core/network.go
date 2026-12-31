@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -41,13 +42,13 @@ func (c *Controller) SyncNetwork(ctx context.Context) (NetworkChange, error) {
 		running = err != nil || res.ExitCode != 0 || strings.TrimSpace(res.Stdout) != ""
 	}
 	if running {
-		c.notice("プロキシか証明書の設定が変わったので、VM に反映しました。動いているコンテナがあるため再起動していません。" +
-			"docker pull や新しいコンテナで新しい設定を使うには、トレイから再起動してください。")
+		c.notice(i18n.T("プロキシか証明書の設定が変わったので、VM に反映しました。動いているコンテナがあるため再起動していません。", "The proxy or certificate settings changed and were applied to the VM. It was not restarted, because containers are running. ") +
+			i18n.T("docker pull や新しいコンテナで新しい設定を使うには、トレイから再起動してください。", "To use the new settings for docker pull and new containers, restart the VM from the tray."))
 		return change, nil
 	}
 	c.log.Info("network settings changed; restarting the VM")
 	c.Restart(ctx)
 	change.Restarted = true
-	c.notice("プロキシか証明書の設定が変わったので、VM に反映して再起動しました。")
+	c.notice(i18n.T("プロキシか証明書の設定が変わったので、VM に反映して再起動しました。", "The proxy or certificate settings changed. They were applied to the VM and it was restarted."))
 	return change, nil
 }

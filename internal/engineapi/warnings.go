@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // warningsHeader carries warnings from the request side of the proxy to the
@@ -18,7 +20,7 @@ const warningsHeader = "X-Merry-Warnings"
 // on a Windows drive inside the VM (/mnt/c/...). Such mounts go through the 9p
 // file share and are much slower than files inside a WSL distro, which is the
 // most common cause of slow builds and file watchers (I-09).
-func SlowBindWarnings(body []byte, translate Translator) []string {
+func SlowBindWarnings(body []byte, translate Translator, lang func() i18n.Lang) []string {
 	var doc struct {
 		HostConfig *struct {
 			Binds  []string
@@ -52,9 +54,11 @@ func SlowBindWarnings(body []byte, translate Translator) []string {
 			continue
 		}
 		seen[src] = true
-		warnings = append(warnings, fmt.Sprintf(
+		warnings = append(warnings, fmt.Sprintf(lang().T(
 			"%s は Windows のドライブ上にあります。コンテナからの読み書きは、WSL のディストリ上のファイルより大幅に遅くなります。"+
-				"速くするには、WSL のディストリ(例: \\\\wsl$\\Ubuntu\\home\\...)にファイルを置いてください。", src))
+				"速くするには、WSL のディストリ(例: \\\\wsl$\\Ubuntu\\home\\...)にファイルを置いてください。",
+			"%s is on a Windows drive. Containers read and write it much more slowly than files in a WSL distro. "+
+				"To make it fast, put the files in a WSL distro (for example \\\\wsl$\\Ubuntu\\home\\...)."), src))
 	}
 	return warnings
 }

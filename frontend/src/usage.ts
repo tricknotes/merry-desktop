@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { call } from "./native";
 import { drawLineChart, type Series } from "./linechart";
 
@@ -33,6 +34,7 @@ const INTERVAL_MS = 10_000;
 
 const chartsEl = document.querySelector<HTMLDivElement>("#usage-charts")!;
 const legendEl = document.querySelector<HTMLUListElement>("#usage-legend")!;
+legendEl.ariaLabel = t("コンテナ", "Containers");
 const cpuChartEl = document.querySelector<HTMLDivElement>("#usage-cpu-chart")!;
 const memChartEl = document.querySelector<HTMLDivElement>("#usage-memory-chart")!;
 
@@ -40,7 +42,7 @@ const memChartEl = document.querySelector<HTMLDivElement>("#usage-memory-chart")
 const HISTORY_MS = 30 * 60_000;
 /** Named series; later containers are summed into one "other" series. */
 const NAMED_SLOTS = 7;
-const OTHER = "その他";
+const OTHER = t("その他", "Others");
 
 interface Sample {
   t: number;
@@ -136,7 +138,7 @@ function render(u: Usage): void {
   body.replaceChildren(
     ...projects.map((p) =>
       row([
-        p.project === "" ? "(Compose 以外)" : p.project,
+        p.project === "" ? t("(Compose 以外)", "(outside Compose)") : p.project,
         String(p.containers),
         `${p.cpuPercent.toFixed(1)}%`,
         formatBytes(p.memoryBytes),
@@ -144,10 +146,13 @@ function render(u: Usage): void {
     ),
   );
   if (projects.length === 0) {
-    messageEl.textContent = "動いているコンテナはありません。";
+    messageEl.textContent = t("動いているコンテナはありません。", "No containers are running.");
   } else if (u.memTotalBytes > 0) {
     const share = Math.round((u.memoryBytes / u.memTotalBytes) * 100);
-    messageEl.textContent = `合計 ${formatBytes(u.memoryBytes)}(VM のメモリ ${formatBytes(u.memTotalBytes)} の ${share}%)。CPU は 100% が 1 コア分です。`;
+    messageEl.textContent = t(
+      `合計 ${formatBytes(u.memoryBytes)}(VM のメモリ ${formatBytes(u.memTotalBytes)} の ${share}%)。CPU は 100% が 1 コア分です。`,
+      `${formatBytes(u.memoryBytes)} in total (${share}% of the ${formatBytes(u.memTotalBytes)} of the VM). 100% CPU is one core.`,
+    );
   } else {
     messageEl.textContent = "";
   }
@@ -162,7 +167,7 @@ async function refresh(): Promise<void> {
     drawCharts();
   } catch (error) {
     table.hidden = true;
-    messageEl.textContent = `取得できませんでした: ${String(error)}`;
+    messageEl.textContent = `${t("取得できませんでした", "Could not measure")}: ${String(error)}`;
   } finally {
     refreshEl.disabled = false;
   }

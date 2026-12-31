@@ -1,5 +1,6 @@
 // Projects of several repositories that need each other (F-41).
 import { useState } from "preact/hooks";
+import { count, list, t } from "../i18n";
 import { api, type Bridge, type Project, type Service, type Snapshot } from "./api";
 import { HEALTH_LABEL, publicPorts } from "./format";
 import { Graph } from "./graph";
@@ -30,11 +31,11 @@ function groups(projects: Project[]): Project[][] {
 const down = (b: Bridge): boolean => b.health === "stopped" || b.health === "failed" || b.health === "done";
 
 /** What a bridge is called in the picture, where it must not be mixed up with a project. */
-const bridgeName = (b: Bridge): string => `${b.container}(コンテナ)`;
+const bridgeName = (b: Bridge): string => t(`${b.container}(コンテナ)`, `${b.container} (container)`);
 
 /** A container between projects as one box of the picture. */
 function bridgeBox(b: Bridge): Service {
-  return { ...box(NO_PROJECT, []), name: bridgeName(b), health: b.health, reason: down(b) ? "ここを通る通信は届きません" : "" };
+  return { ...box(NO_PROJECT, []), name: bridgeName(b), health: b.health, reason: down(b) ? t("ここを通る通信は届きません", "What goes through it does not arrive") : "" };
 }
 
 /** A project as one box of the picture. */
@@ -44,7 +45,7 @@ function box(p: Pick<Project, "name" | "health" | "needs">, bridges: Bridge[]): 
     health: p.health,
     reason: p.needs
       .filter((n) => n.progress !== "ready")
-      .map((n) => `依存先の ${n.project}: ${n.reason}`)
+      .map((n) => t(`依存先の ${n.project}: ${n.reason}`, `Depends on ${n.project}: ${n.reason}`))
       .join("\n"),
     unchecked: false,
     closedPorts: [],
@@ -69,9 +70,9 @@ const NO_PROJECT = { name: "", health: "ok" as const, needs: [] };
 
 function subtitle(p: Project): string {
   const made = p.services.filter((s) => !s.absent).length;
-  if (made === 0) return "コンテナなし";
+  if (made === 0) return t("コンテナなし", "no containers");
   const ports = [...new Set(publicPorts(p.services.flatMap((s) => s.ports)).map((x) => `:${x.public}`))];
-  return ports.length > 0 ? ports.join(" ") : `${made} サービス`;
+  return ports.length > 0 ? ports.join(" ") : t(`${made} サービス`, count(made, "service"));
 }
 
 export function WorkspacesPage({ snap }: { snap: Snapshot }) {
@@ -80,12 +81,12 @@ export function WorkspacesPage({ snap }: { snap: Snapshot }) {
   return (
     <div class="page">
       <header class="top">
-        <h1>ワークスペース</h1>
+        <h1>{t("ワークスペース", "Workspaces")}</h1>
       </header>
-      <p class="muted">別々のリポジトリのプロジェクトをつなぐと、1 枚の図で見て、順番に起動できます。つながりはこのアプリが覚え、リポジトリには何も書きません。</p>
+      <p class="muted">{t("別々のリポジトリのプロジェクトをつなぐと、1 枚の図で見て、順番に起動できます。つながりはこのアプリが覚え、リポジトリには何も書きません。", "Link projects of different repositories to see them in one picture and start them in order. This app remembers the links; nothing is written to the repositories.")}</p>
       {found.length === 0 && (
-        <Empty title="つながりがありません">
-          <p>下で「どのプロジェクトがどれを使うか」を選ぶと、ここに図が出ます。</p>
+        <Empty title={t("つながりがありません", "There are no links")}>
+          <p>{t("下で「どのプロジェクトがどれを使うか」を選ぶと、ここに図が出ます。", "Choose below which project uses which, and the picture shows up here.")}</p>
         </Empty>
       )}
       {found.map((g) => (
@@ -105,17 +106,18 @@ export function WorkspacesPage({ snap }: { snap: Snapshot }) {
 function Bridges({ bridges }: { bridges: Bridge[] }) {
   return (
     <section class="workspace">
-      <h2>プロジェクトをまたぐコンテナ</h2>
+      <h2>{t("プロジェクトをまたぐコンテナ", "Containers shared between projects")}</h2>
       <p class="muted">
-        共有のリバースプロキシなど、いくつものプロジェクトのネットワークにつながっているコンテナです。どのプロジェクトがどれを使うかは分からないので、下で選んでください。
+        {t("共有のリバースプロキシなど、いくつものプロジェクトのネットワークにつながっているコンテナです。どのプロジェクトがどれを使うかは分からないので、下で選んでください。", "Containers in the networks of several projects, such as a shared reverse proxy. The app cannot tell which project uses which, so choose below.")}
       </p>
       <ul class="links">
         {bridges.map((b) => (
           <li>
             <span>
-              <b>{b.container}</b>({HEALTH_LABEL[b.health]})は {b.projects.join("、")} のネットワークにつながっています
+              <b>{b.container}</b>
+              {t(`(${HEALTH_LABEL[b.health]})は ${list(b.projects)} のネットワークにつながっています`, ` (${HEALTH_LABEL[b.health]}) is in the networks of ${list(b.projects)}`)}
             </span>
-            {down(b) && <span class="cause">止まっているので、ここを通る通信は届きません</span>}
+            {down(b) && <span class="cause">{t("止まっているので、ここを通る通信は届きません", "It is stopped, so what goes through it does not arrive")}</span>}
           </li>
         ))}
       </ul>
@@ -130,7 +132,7 @@ function Workspace({ projects, bridges }: { projects: Project[]; bridges: Bridge
   const inside = (b: Bridge) => b.projects.filter((x) => projects.some((p) => p.name === x)).length;
   const between = bridges.filter((b) => inside(b) > 1);
   const picture: Project = { ...projects[0], services: [...projects.map((p) => box(p, between)), ...between.map(bridgeBox)] };
-  const sub = Object.fromEntries([...projects.map((p) => [p.name, subtitle(p)]), ...between.map((b) => [bridgeName(b), `${inside(b)} つをまたぐ`])]);
+  const sub = Object.fromEntries([...projects.map((p) => [p.name, subtitle(p)]), ...between.map((b) => [bridgeName(b), t(`${inside(b)} つをまたぐ`, `shared by ${inside(b)}`)])]);
   const open = (id: string) => {
     const name = id.slice(2);
     if (name) go(between.some((b) => bridgeName(b) === name) ? "#/containers" : `#/project/${encodeURIComponent(name)}`);
@@ -138,13 +140,13 @@ function Workspace({ projects, bridges }: { projects: Project[]; bridges: Bridge
   return (
     <section class="workspace">
       <header>
-        <h2>{projects.map((p) => p.name).join("、")}</h2>
+        <h2>{list(projects.map((p) => p.name))}</h2>
         <div class="actions">
           <button type="button" disabled={busy} onClick={() => void run(() => api.startWorkspace(name))}>
-            {busy ? "実行中…" : "順番に起動"}
+            {busy ? t("実行中…", "Working…") : t("順番に起動", "Start in order")}
           </button>
           <button type="button" disabled={busy || !projects.some(running)} onClick={() => void run(() => api.stopWorkspace(name))}>
-            すべて停止
+            {t("すべて停止", "Stop all")}
           </button>
         </div>
       </header>
@@ -159,11 +161,19 @@ function Workspace({ projects, bridges }: { projects: Project[]; bridges: Bridge
           p.needs.map((n) => (
             <li>
               <span>
-                <b>{p.name}</b> は <b>{n.project}</b> を使う{n.loop && <small>(互いに使うので、起動の順番には使いません)</small>}
+                {t(
+                  <>
+                    <b>{p.name}</b> は <b>{n.project}</b> を使う
+                  </>,
+                  <>
+                    <b>{p.name}</b> uses <b>{n.project}</b>
+                  </>,
+                )}
+                {n.loop && <small>{t("(互いに使うので、起動の順番には使いません)", " (they use each other, so this does not decide which starts first)")}</small>}
               </span>
               {n.progress !== "ready" && <span class="cause">{n.reason}</span>}
-              <button type="button" class="link" disabled={busy} aria-label={`${p.name} と ${n.project} のつながりを消す`} onClick={() => void run(() => api.unlinkProjects(p.name, n.project))}>
-                つながりを消す
+              <button type="button" class="link" disabled={busy} aria-label={t(`${p.name} と ${n.project} のつながりを消す`, `Remove the link between ${p.name} and ${n.project}`)} onClick={() => void run(() => api.unlinkProjects(p.name, n.project))}>
+                {t("つながりを消す", "Remove link")}
               </button>
             </li>
           )),
@@ -189,7 +199,7 @@ function Connect({ snap, busy, connect }: { snap: Snapshot; busy: boolean; conne
   const shown = [...pairs.values()].slice(0, 8);
   const pick = (value: string, set: (v: string) => void, label: string) => (
     <select aria-label={label} value={value} onChange={(e) => set(e.currentTarget.value)}>
-      <option value="">選ぶ</option>
+      <option value="">{t("選ぶ", "Choose")}</option>
       {names.map((n) => (
         <option value={n}>{n}</option>
       ))}
@@ -197,19 +207,20 @@ function Connect({ snap, busy, connect }: { snap: Snapshot; busy: boolean; conne
   );
   return (
     <section class="workspace">
-      <h2>プロジェクトをつなぐ</h2>
+      <h2>{t("プロジェクトをつなぐ", "Link projects")}</h2>
       {shown.length > 0 && (
         <ul class="links">
           {shown.map(({ a, b, network }) => (
             <li>
               <span>
-                {a} と {b} は同じネットワーク <code>{network}</code> につながっています
+                {t(`${a} と ${b} は同じネットワーク`, `${a} and ${b} are in the same network`)} <code>{network}</code>
+                {t(" につながっています", "")}
               </span>
               <button type="button" disabled={busy} onClick={() => void connect(a, b)}>
-                {a} が {b} を使う
+                {t(`${a} が ${b} を使う`, `${a} uses ${b}`)}
               </button>
               <button type="button" disabled={busy} onClick={() => void connect(b, a)}>
-                {b} が {a} を使う
+                {t(`${b} が ${a} を使う`, `${b} uses ${a}`)}
               </button>
             </li>
           ))}
@@ -222,9 +233,9 @@ function Connect({ snap, busy, connect }: { snap: Snapshot; busy: boolean; conne
           void connect(from, to).then(() => (setFrom(""), setTo("")));
         }}
       >
-        {pick(from, setFrom, "使う側")} は {pick(to, setTo, "使われる側")} を使う
+        {pick(from, setFrom, t("使う側", "The project that uses the other"))} {t("は", "uses")} {pick(to, setTo, t("使われる側", "The project that is used"))} {t("を使う", "")}
         <button type="submit" disabled={busy || !from || !to || from === to}>
-          つなぐ
+          {t("つなぐ", "Link")}
         </button>
       </form>
     </section>

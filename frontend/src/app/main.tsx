@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../i18n";
 import { on } from "../native";
 import { api, type App, type Endpoint, type Engine, type Snapshot } from "./api";
 import { CleanupPage } from "./cleanup";
@@ -65,18 +66,18 @@ function Main() {
   const page = route[0] || "projects";
   const failed = snap?.projects.filter((p) => p.health === "failed").length ?? 0;
   const links: [string, string, number?][] = [
-    ["projects", "プロジェクト", snap?.projects.filter((p) => p.services.length > 0).length],
-    ["workspaces", "ワークスペース"],
-    ["cleanup", "かたづけ"],
-    ["containers", "コンテナ", snap ? snap.loose.length + snap.projects.reduce((n, p) => n + p.services.reduce((m, s) => m + s.containers.length, 0), 0) : undefined],
-    ["volumes", "ボリューム", snap?.volumes.length],
-    ["images", "イメージ", snap?.images.length],
-    ["networks", "ネットワーク", snap?.networks.length],
+    ["projects", t("プロジェクト", "Projects"), snap?.projects.filter((p) => p.services.length > 0).length],
+    ["workspaces", t("ワークスペース", "Workspaces")],
+    ["cleanup", t("かたづけ", "Clean up")],
+    ["containers", t("コンテナ", "Containers"), snap ? snap.loose.length + snap.projects.reduce((n, p) => n + p.services.reduce((m, s) => m + s.containers.length, 0), 0) : undefined],
+    ["volumes", t("ボリューム", "Volumes"), snap?.volumes.length],
+    ["images", t("イメージ", "Images"), snap?.images.length],
+    ["networks", t("ネットワーク", "Networks"), snap?.networks.length],
   ];
   const at = page === "project" ? "projects" : page;
   return (
     <>
-      <nav class="side" aria-label="メニュー">
+      <nav class="side" aria-label={t("メニュー", "Menu")}>
         <EnginePicker
           engine={engine}
           onPick={async (id) => {
@@ -92,7 +93,8 @@ function Main() {
           </a>
         ))}
         <span class="grow" />
-        {app?.vm && <a href="/settings.html">VM の設定</a>}
+        {app?.vm && <a href="/settings.html">{t("VM の設定", "VM settings")}</a>}
+        <LanguagePicker />
         {app && (
           <small class="version">
             {app.name} {app.version}
@@ -103,7 +105,7 @@ function Main() {
         {notices.map((n) => (
           <p class="note notice">
             {n}
-            <button type="button" class="close" aria-label="閉じる" onClick={() => setNotices(notices.filter((x) => x !== n))}>
+            <button type="button" class="close" aria-label={t("閉じる", "Close")} onClick={() => setNotices(notices.filter((x) => x !== n))}>
               ×
             </button>
           </p>
@@ -112,7 +114,7 @@ function Main() {
           error ? (
             <NoEngine error={error} app={app} onRetry={reload} />
           ) : (
-            <Spinner>読み込んでいます</Spinner>
+            <Spinner>{t("読み込んでいます", "Loading")}</Spinner>
           )
         ) : page === "projects" ? (
           <ProjectsPage snap={snap} />
@@ -131,12 +133,28 @@ function Main() {
         ) : page === "networks" ? (
           <NetworksPage snap={snap} />
         ) : (
-          <Empty title="ページがありません">
-            <a href="#/">プロジェクトの一覧へ</a>
+          <Empty title={t("ページがありません", "There is no such page")}>
+            <a href="#/">{t("プロジェクトの一覧へ", "Go to the projects")}</a>
           </Empty>
         )}
       </main>
     </>
+  );
+}
+
+/** Changes the language of the whole app; the page then loads again (F-47). */
+function LanguagePicker() {
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => {
+    api.language().then((l) => setChosen(l.chosen), () => {});
+  }, []);
+  if (chosen === null) return null;
+  return (
+    <select class="language" aria-label="言語 / Language" value={chosen} onChange={(e) => void api.setLanguage(e.currentTarget.value).catch(() => {})}>
+      <option value="">{t("言語: PC の設定", "Language: auto")}</option>
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
   );
 }
 
@@ -159,10 +177,10 @@ function EnginePicker({ engine, onPick }: { engine: Engine | null; onPick: (id: 
       <button type="button" aria-expanded={open} onClick={show} title={engine?.connected ? engine.endpoint.address : engine?.error}>
         <i class={engine?.connected ? "on" : engine ? "off" : ""} />
         <span>
-          <b>{engine?.connected ? engine.endpoint.name : engine ? "未接続" : "接続中…"}</b>
+          <b>{engine?.connected ? engine.endpoint.name : engine ? t("未接続", "Not connected") : t("接続中…", "Connecting…")}</b>
           {engine?.connected && (
             <small>
-              {engine.version}・{engine.cpus} CPU・{bytes(engine.memory)}
+              {[engine.version, `${engine.cpus} CPU`, bytes(engine.memory)].join(t("・", " · "))}
             </small>
           )}
         </span>
@@ -171,10 +189,10 @@ function EnginePicker({ engine, onPick }: { engine: Engine | null; onPick: (id: 
         <ul role="menu">
           <li>
             <button type="button" role="menuitemradio" aria-checked={engine?.preferred === ""} onClick={() => pick("")}>
-              自動で選ぶ
+              {t("自動で選ぶ", "Choose automatically")}
             </button>
           </li>
-          {!list && <li class="muted">探しています…</li>}
+          {!list && <li class="muted">{t("探しています…", "Looking…")}</li>}
           {list?.map((e) => (
             <li>
               <button type="button" role="menuitemradio" aria-checked={engine?.preferred === e.id} onClick={() => pick(e.id)}>
@@ -202,38 +220,46 @@ function NoEngine({ error, app, onRetry }: { error: string; app: App | null; onR
       await onRetry();
     });
   return (
-    <Empty title="Docker Engine に接続できません">
-      <p>Docker Desktop、Colima、Rancher Desktop、Docker Engine のいずれかを起動すると、自動でつながります。</p>
+    <Empty title={t("Docker Engine に接続できません", "Cannot connect to a Docker Engine")}>
+      <p>{t("Docker Desktop、Colima、Rancher Desktop、Docker Engine のいずれかを起動すると、自動でつながります。", "Start Docker Desktop, Colima, Rancher Desktop or Docker Engine, and the app connects by itself.")}</p>
       {app?.os === "darwin" && (
         <p>
-          まだ入れていない場合は、<code>brew install colima docker docker-compose</code> のあと <code>colima start</code> で使えます。
+          {t(
+            <>
+              まだ入れていない場合は、<code>brew install colima docker docker-compose</code> のあと <code>colima start</code> で使えます。
+            </>,
+            <>
+              If you have none of them yet, run <code>brew install colima docker docker-compose</code> and then <code>colima start</code>.
+            </>,
+          )}
         </p>
       )}
       {app?.vm && (
         <p>
           {!vm ? null : !vm.setUp ? (
             <>
-              Docker Engine がない場合は、このアプリが WSL2 の VM を用意します。 <a href="/setup.html">セットアップを始める</a>
+              {t("Docker Engine がない場合は、このアプリが WSL2 の VM を用意します。", "Without a Docker Engine, this app can set up a WSL2 VM.")}{" "}
+              <a href="/setup.html">{t("セットアップを始める", "Start the setup")}</a>
             </>
           ) : vm.sleeping ? (
             <button type="button" class="primary" disabled={busy} onClick={vmAction(api.wakeVM)}>
-              休止中のエンジンを再開
+              {t("休止中のエンジンを再開", "Wake the sleeping engine")}
             </button>
           ) : (
             <button type="button" class="primary" disabled={busy || vm.status === "starting"} onClick={vmAction(api.startVM)}>
-              {busy || vm.status === "starting" ? "起動しています…" : "このアプリの VM を起動"}
+              {busy || vm.status === "starting" ? t("起動しています…", "Starting…") : t("このアプリの VM を起動", "Start the VM of this app")}
             </button>
           )}
         </p>
       )}
       <p>
         <button type="button" onClick={() => void onRetry()}>
-          もう一度つなぐ
+          {t("もう一度つなぐ", "Try again")}
         </button>
       </p>
       {vmError && <p class="error">{vmError}</p>}
       <details>
-        <summary>くわしい理由</summary>
+        <summary>{t("くわしい理由", "Details")}</summary>
         <pre>{rest.length > 0 ? rest.join("\n") : first}</pre>
       </details>
     </Empty>

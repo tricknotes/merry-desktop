@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Progress says whether a service still has to be waited for (F-39).
@@ -57,7 +59,7 @@ func Checks(p Project) []Check {
 				if len(neededBy) == 0 {
 					continue
 				}
-				c.Progress, c.Reason = Broken, fmt.Sprintf("コンテナがありません(%s が必要としています)", strings.Join(neededBy, ", "))
+				c.Progress, c.Reason = Broken, fmt.Sprintf(i18n.T("コンテナがありません(%s が必要としています)", "it has no container (needed by %s)"), strings.Join(neededBy, ", "))
 				if s.Conflict != nil {
 					c.Reason = s.Conflict.Reason()
 				}
@@ -70,7 +72,7 @@ func Checks(p Project) []Check {
 				// Stopping a project also ends many services with 0. When nothing
 				// runs, only what others wait on to complete is known to be a job.
 				if down && progress == Ready && !isJob(p, s.Name) {
-					progress, reason = Broken, "止まっています(動いているサービスがありません)"
+					progress, reason = Broken, i18n.T("止まっています(動いているサービスがありません)", "it is stopped (no service is running)")
 				}
 				c.restarts += ctr.Restarts
 				if progress != Ready {
@@ -153,7 +155,7 @@ func containerProgress(c Container, neededBy []string) (Progress, string) {
 		}
 		return Trouble, c.Reason
 	case c.Health == Done && len(neededBy) > 0:
-		return Broken, fmt.Sprintf("止まっています(%s が必要としています)", strings.Join(neededBy, ", "))
+		return Broken, fmt.Sprintf(i18n.T("止まっています(%s が必要としています)", "it is stopped (needed by %s)"), strings.Join(neededBy, ", "))
 	case c.Health == Done:
 		return Ready, ""
 	}
@@ -210,12 +212,12 @@ func (w *Waiter) Next(checks []Check, now time.Time) Progress {
 		result = Waiting
 		if since, ok := w.troubled[c.Service]; ok && now.Sub(since) >= TroubleTime {
 			if c.Progress != Trouble {
-				c.Progress, c.Reason = Trouble, "落ちて、再起動を繰り返しています"
+				c.Progress, c.Reason = Trouble, i18n.T("落ちて、再起動を繰り返しています", "it keeps failing and restarting")
 			}
 			return Broken
 		}
 		if c.Progress == Ready {
-			c.Progress, c.Reason = Waiting, "起動した直後なので、続けて動くか確かめています"
+			c.Progress, c.Reason = Waiting, i18n.T("起動した直後なので、続けて動くか確かめています", "it has just started; checking that it keeps running")
 		}
 	}
 	return result

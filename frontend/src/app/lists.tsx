@@ -1,6 +1,7 @@
 // Plain lists of everything in the engine (F-36).
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { count, list, t } from "../i18n";
 import { api, type Action, type Container, type Item, type Snapshot } from "./api";
 import { ago, bytes, known, shortImage } from "./format";
 import { Logs } from "./logs";
@@ -20,7 +21,7 @@ const ProjectLink = ({ name }: { name: string }) =>
   name ? <a href={`#/project/${encodeURIComponent(name)}`}>{name}</a> : <span class="muted">—</span>;
 
 const users = (names: string[]) =>
-  names.length === 0 ? <span class="muted">なし</span> : <span title={names.join("\n")}>{names.slice(0, 2).join("、")}{names.length > 2 && ` ほか ${names.length - 2}`}</span>;
+  names.length === 0 ? <span class="muted">{t("なし", "none")}</span> : <span title={names.join("\n")}>{list(names.slice(0, 2))}{names.length > 2 && t(` ほか ${names.length - 2}`, ` and ${names.length - 2} more`)}</span>;
 
 function List({ title, heads, rows, empty }: { title: string; heads: [string, string?][]; rows: Row[]; empty: string }) {
   const [text, setText] = useState("");
@@ -37,14 +38,14 @@ function List({ title, heads, rows, empty }: { title: string; heads: [string, st
         <h1>
           {title} <small>{rows.length}</small>
         </h1>
-        <input type="search" placeholder="絞り込む" aria-label="絞り込む" value={text} onInput={(e) => setText(e.currentTarget.value)} />
+        <input type="search" placeholder={t("絞り込む", "Filter")} aria-label={t("絞り込む", "Filter")} value={text} onInput={(e) => setText(e.currentTarget.value)} />
         <button
           type="button"
           class="danger"
           disabled={selection.length === 0}
           onClick={() => setAsking(selection.map((r) => ({ ...r.item, gone: "" })))}
         >
-          {selection.length > 0 ? `${selection.length} 件を削除…` : "削除…"}
+          {selection.length > 0 ? t(`${selection.length} 件を削除…`, `Remove ${count(selection.length, "item")}…`) : t("削除…", "Remove…")}
         </button>
       </header>
       {rows.length === 0 ? (
@@ -56,7 +57,7 @@ function List({ title, heads, rows, empty }: { title: string; heads: [string, st
               <tr>
                 <th class="check">
                   <Check
-                    label="使われていないものをすべて選ぶ"
+                    label={t("使われていないものをすべて選ぶ", "Select everything unused")}
                     checked={free.length > 0 && selection.length === free.length}
                     some={selection.length > 0}
                     disabled={free.length === 0}
@@ -121,12 +122,12 @@ export function ContainersPage({ snap }: { snap: Snapshot }) {
     <>
       {error && <p class="error floating">{error}</p>}
       <List
-        title="コンテナ"
-        empty="コンテナがありません"
-        heads={[["名前"], ["状態"], ["プロジェクト"], ["イメージ"], ["ポート"], ["", "right"]]}
+        title={t("コンテナ", "Containers")}
+        empty={t("コンテナがありません", "There are no containers")}
+        heads={[[t("名前", "Name")], [t("状態", "State")], [t("プロジェクト", "Project")], [t("イメージ", "Image")], [t("ポート", "Ports")], ["", "right"]]}
         rows={all.map((c) => ({
           item: item({ kind: "container", id: c.id, name: c.name }),
-          used: active(c) ? "動いています。止めると消せます" : "",
+          used: active(c) ? t("動いています。止めると消せます", "It is running. Stop it to remove it") : "",
           search: [c.name, c.project, c.image].join(" "),
           cells: [
             <b>{c.name}</b>,
@@ -138,13 +139,13 @@ export function ContainersPage({ snap }: { snap: Snapshot }) {
             <Ports ports={c.ports} />,
             <span class="actions">
               <button type="button" aria-pressed={log === c.id} onClick={() => (setShell(""), setLog(log === c.id ? "" : c.id))}>
-                ログ
+                {t("ログ", "Logs")}
               </button>
               <button type="button" aria-pressed={shell === c.id} disabled={c.state !== "running"} onClick={() => (setLog(""), setShell(c.id))}>
-                シェル
+                {t("シェル", "Shell")}
               </button>
               <button type="button" disabled={busy} onClick={() => act(c, active(c) ? "stop" : "start")}>
-                {active(c) ? "停止" : "起動"}
+                {active(c) ? t("停止", "Stop") : t("起動", "Start")}
               </button>
             </span>,
           ],
@@ -152,10 +153,10 @@ export function ContainersPage({ snap }: { snap: Snapshot }) {
       />
       {inside && <Shell key={shell} title={inside.name} containers={[inside]} onClose={() => setShell("")} />}
       {shown && (
-        <section class="drawer" aria-label={`${shown.name} のログ`}>
+        <section class="drawer" aria-label={t(`${shown.name} のログ`, `Logs of ${shown.name}`)}>
           <header>
-            <h2>{shown.name} のログ</h2>
-            <button type="button" class="close" aria-label="閉じる" onClick={() => setLog("")}>
+            <h2>{t(`${shown.name} のログ`, `Logs of ${shown.name}`)}</h2>
+            <button type="button" class="close" aria-label={t("閉じる", "Close")} onClick={() => setLog("")}>
               ×
             </button>
           </header>
@@ -181,16 +182,16 @@ export function VolumesPage({ snap }: { snap: Snapshot }) {
   }, [key]);
   return (
     <List
-      title="ボリューム"
-      empty="ボリュームがありません"
-      heads={[["名前"], ["プロジェクト"], ["使っているコンテナ"], ["作成"], ["容量", "num"]]}
+      title={t("ボリューム", "Volumes")}
+      empty={t("ボリュームがありません", "There are no volumes")}
+      heads={[[t("名前", "Name")], [t("プロジェクト", "Project")], [t("使っているコンテナ", "Used by")], [t("作成", "Created")], [t("容量", "Size"), "num"]]}
       rows={snap.volumes.map((v) => ({
         item: item({ kind: "volume", id: v.name, name: v.name, data: true, size: sizes?.[v.name] ?? -1 }),
-        used: v.usedBy.length > 0 ? "コンテナが使っています" : "",
+        used: v.usedBy.length > 0 ? t("コンテナが使っています", "A container uses it") : "",
         search: [v.name, v.project].join(" "),
         cells: [
           <span class="long" title={v.name}>
-            {v.anonymous ? `(匿名)${v.name.slice(0, 12)}` : v.name}
+            {v.anonymous ? `${t("(匿名)", "(anonymous) ")}${v.name.slice(0, 12)}` : v.name}
           </span>,
           <ProjectLink name={v.project} />,
           users(v.usedBy),
@@ -205,15 +206,15 @@ export function VolumesPage({ snap }: { snap: Snapshot }) {
 export function ImagesPage({ snap }: { snap: Snapshot }) {
   return (
     <List
-      title="イメージ"
-      empty="イメージがありません"
-      heads={[["名前"], ["使っているコンテナ"], ["作成"], ["容量", "num"]]}
+      title={t("イメージ", "Images")}
+      empty={t("イメージがありません", "There are no images")}
+      heads={[[t("名前", "Name")], [t("使っているコンテナ", "Used by")], [t("作成", "Created")], [t("容量", "Size"), "num"]]}
       rows={snap.images.map((i) => ({
         item: item({ kind: "image", id: i.id, name: i.tags.join(", ") || i.id.slice(7, 19), size: i.size }),
-        used: i.usedBy.length > 0 ? "コンテナが使っています" : "",
+        used: i.usedBy.length > 0 ? t("コンテナが使っています", "A container uses it") : "",
         search: i.tags.join(" "),
         cells: [
-          i.tags.length > 0 ? <span class="long">{i.tags.join("、")}</span> : <span class="muted">(タグなし){i.id.slice(7, 19)}</span>,
+          i.tags.length > 0 ? <span class="long">{list(i.tags)}</span> : <span class="muted">{t("(タグなし)", "(untagged) ")}{i.id.slice(7, 19)}</span>,
           users(i.usedBy),
           ago(i.created),
           bytes(i.size),
@@ -226,17 +227,17 @@ export function ImagesPage({ snap }: { snap: Snapshot }) {
 export function NetworksPage({ snap }: { snap: Snapshot }) {
   return (
     <List
-      title="ネットワーク"
-      empty="ネットワークがありません"
-      heads={[["名前"], ["プロジェクト"], ["種類"], ["つながっているコンテナ"]]}
+      title={t("ネットワーク", "Networks")}
+      empty={t("ネットワークがありません", "There are no networks")}
+      heads={[[t("名前", "Name")], [t("プロジェクト", "Project")], [t("種類", "Driver")], [t("つながっているコンテナ", "Connected containers")]]}
       rows={snap.networks.map((n) => ({
         item: item({ kind: "network", id: n.id, name: n.name }),
-        used: n.builtIn ? "標準のネットワークです" : n.usedBy.length > 0 ? "コンテナがつながっています" : "",
+        used: n.builtIn ? t("標準のネットワークです", "It is one of the built-in networks") : n.usedBy.length > 0 ? t("コンテナがつながっています", "Containers are connected") : "",
         search: [n.name, n.project].join(" "),
         cells: [
           <>
             {n.name}
-            {n.projects.length > 1 && <span class="tag">{n.projects.length} プロジェクトで共有</span>}
+            {n.projects.length > 1 && <span class="tag">{t(`${n.projects.length} プロジェクトで共有`, `shared by ${n.projects.length} projects`)}</span>}
           </>,
           <ProjectLink name={n.project} />,
           n.driver,

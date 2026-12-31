@@ -16,6 +16,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/endpoint"
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -33,22 +34,22 @@ func NewEnvs(o Options) *Envs {
 // engine e.
 func (h *Envs) Project(p inventory.Project, e endpoint.Endpoint) (envs.Place, error) {
 	if p.Folder.State != folders.Exists || len(p.ConfigFiles) == 0 || slices.Contains(p.ConfigFiles, "-") {
-		return envs.Place{}, errors.New("Compose ファイルのあるフォルダが分からないので、docker compose を実行できません")
+		return envs.Place{}, errors.New(i18n.T("Compose ファイルのあるフォルダが分からないので、docker compose を実行できません", "Cannot run docker compose, because the folder of the Compose file is not known"))
 	}
 	if e.Remote() {
-		return envs.Place{}, errors.New("ほかのマシンのエンジンのプロジェクトでは、docker compose を実行できません")
+		return envs.Place{}, errors.New(i18n.T("ほかのマシンのエンジンのプロジェクトでは、docker compose を実行できません", "Cannot run docker compose for a project in an engine on another machine"))
 	}
 	place := envs.Place{Key: p.Folder.Shared(p.Dir), Dir: p.Dir, Name: p.Name, Files: p.ConfigFiles, Shell: localShell}
 	if distro := p.Folder.Distro; distro != "" {
 		if h.wsl == nil {
-			return envs.Place{}, errors.New("WSL を使えません")
+			return envs.Place{}, errors.New(i18n.T("WSL を使えません", "WSL is not available"))
 		}
 		// docker in the distro uses its own engine.
 		place.Shell = func(ctx context.Context, script string) (string, error) { return h.wsl.Run(ctx, distro, script) }
 		return place, nil
 	}
 	if runtime.GOOS == "windows" {
-		return envs.Place{}, errors.New("Windows のドライブにあるプロジェクトには、まだ対応していません。WSL の中のフォルダなら使えます")
+		return envs.Place{}, errors.New(i18n.T("Windows のドライブにあるプロジェクトには、まだ対応していません。WSL の中のフォルダなら使えます", "Projects on a Windows drive are not supported yet. Folders inside WSL work"))
 	}
 	if name, ok := strings.CutPrefix(e.ID, "context:"); ok {
 		place.Context = name
@@ -64,7 +65,7 @@ var composeNames = []string{"compose.yaml", "compose.yml", "docker-compose.yml",
 // in a parent of it. files are the -f options, if any.
 func (h *Envs) Dir(dir string, files []string) (envs.Place, error) {
 	if runtime.GOOS == "windows" {
-		return envs.Place{}, errors.New("このコマンドは、WSL の中か macOS、Linux で使ってください")
+		return envs.Place{}, errors.New(i18n.T("このコマンドは、WSL の中か macOS、Linux で使ってください", "Use this command inside WSL, on macOS or on Linux"))
 	}
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -97,7 +98,7 @@ func findCompose(dir string) (string, error) {
 			}
 		}
 		if filepath.Dir(d) == d {
-			return "", fmt.Errorf("%s に Compose ファイルがありません", dir)
+			return "", fmt.Errorf(i18n.T("%s に Compose ファイルがありません", "There is no Compose file in %s"), dir)
 		}
 	}
 }

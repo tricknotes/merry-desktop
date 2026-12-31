@@ -10,6 +10,7 @@ Docker と Docker Compose の状態を図で見せ、不要なコンテナやボ
 - **開発の手間を減らす**: 1 つのサービスだけの作り直し、コンテナのシェル、データベースのデータの保存と巻き戻し、負荷の推移、ビルドの失敗した行の表示ができます。
 - **リポジトリをまたいで見える**: 「portal は idp を使う」とつなぐと、1 枚の図になり、順番に起動できます。
 - **ターミナルからも使える**: `merry` コマンドで、同じ画面と同じ判定を使えます。
+- **日本語と英語**: PC の言語に合わせます。画面の左下か `merry lang` で選べます。
 
 ## インストール
 
@@ -46,6 +47,7 @@ merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)
 merry clean -gone -yes            # フォルダがなくなったプロジェクトのものだけを消す
 merry clean -project shop -stop   # 使い終わったプロジェクトのもの(-yes で停止して削除)
+merry lang en                     # 英語で表示する(ja、auto も選べる)
 ```
 
 `status`、`wait`、`why`、`builds`、`snapshot`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。

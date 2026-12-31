@@ -1,5 +1,6 @@
 // The picture of a project (F-32).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { count, list, t } from "../i18n";
 import type { Project, Volume } from "./api";
 import { HEALTH_LABEL, UNCHECKED_LABEL, publicPorts, shortImage } from "./format";
 import { draw, path, related, spare, type Box } from "./layout";
@@ -71,7 +72,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
     <div class="graph">
       <div class="graph-tools">
         {networks.length > 1 && (
-          <span class="chips" role="group" aria-label="ネットワークで絞り込む">
+          <span class="chips" role="group" aria-label={t("ネットワークで絞り込む", "Filter by network")}>
             {networks.map((n, i) => (
               <button
                 type="button"
@@ -89,23 +90,23 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
         {!props.sub && (
           <label class="switch">
             <input type="checkbox" checked={showVolumes} onChange={(e) => setShowVolumes(e.currentTarget.checked)} />
-            ボリューム
+            {t("ボリューム", "Volumes")}
           </label>
         )}
         {extra.size > 0 && (
-          <label class="switch" title={[...extra].join("、")}>
+          <label class="switch" title={list([...extra])}>
             <input type="checkbox" checked={showSpare} onChange={(e) => setShowSpare(e.currentTarget.checked)} />
-            未作成のサービス {extra.size} 件
+            {t(`未作成のサービス ${extra.size} 件`, `${count(extra.size, "service")} not created`)}
           </label>
         )}
         <span class="zoom">
-          <button type="button" aria-label="縮小" onClick={() => zoom(1 / 1.25)}>
+          <button type="button" aria-label={t("縮小", "Zoom out")} onClick={() => zoom(1 / 1.25)}>
             −
           </button>
           <button type="button" onClick={() => setView(null)}>
-            全体
+            {t("全体", "Fit")}
           </button>
-          <button type="button" aria-label="拡大" onClick={() => zoom(1.25)}>
+          <button type="button" aria-label={t("拡大", "Zoom in")} onClick={() => zoom(1.25)}>
             ＋
           </button>
         </span>
@@ -135,7 +136,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
           if (!drag.current?.moved) onSelect("");
         }}
       >
-        <svg width={size.w} height={size.h} role="group" aria-label={`${project.name} の図`}>
+        <svg width={size.w} height={size.h} role="group" aria-label={t(`${project.name} の図`, `Graph of ${project.name}`)}>
           <defs>
             <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
               <path d="M0 0.8 7 4 0 7.2z" />
@@ -176,7 +177,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
               const cls = `box ${b.kind}${lit(b) ? "" : " dim"}${selected === b.id ? " selected" : ""}`;
               if (b.kind === "volume") {
                 return (
-                  <g {...common} class={cls} aria-label={`ボリューム ${b.label}`}>
+                  <g {...common} class={cls} aria-label={t(`ボリューム ${b.label}`, `volume ${b.label}`)}>
                     <title>{b.volume}</title>
                     <rect width={b.w} height={b.h} rx={b.h / 2} />
                     <path class="disk" d="M14 12.5c0-3.4 12-3.4 12 0v9c0 3.4-12 3.4-12 0z M14 12.5c0 3.4 12 3.4 12 0" />
@@ -188,13 +189,13 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
               }
               if (b.kind === "ghost" || !s) {
                 return (
-                  <g {...common} class={cls} aria-label={`${b.label}: まだ作られていません`}>
+                  <g {...common} class={cls} aria-label={`${b.label}: ${t("まだ作られていません", "not created yet")}`}>
                     <rect width={b.w} height={b.h} rx="8" />
                     <text class="name" x="14" y="28">
                       {clip(b.label, 21)}
                     </text>
                     <text class="sub" x="14" y="47">
-                      まだ作られていません
+                      {t("まだ作られていません", "not created yet")}
                     </text>
                   </g>
                 );
@@ -241,26 +242,26 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
           <svg width="26" height="8">
             <path class="line started" d="M0 4H26" />
           </svg>
-          起動を待つ
+          {t("起動を待つ", "waits for start")}
         </span>
         <span>
           <svg width="26" height="8">
             <path class="line healthy" d="M0 4H26" />
           </svg>
-          正常になるのを待つ
+          {t("正常になるのを待つ", "waits until healthy")}
         </span>
         <span>
           <svg width="26" height="8">
             <path class="line completed" d="M0 4H26" />
           </svg>
-          完了を待つ
+          {t("完了を待つ", "waits until finished")}
         </span>
         {mounted && (
           <span>
             <svg width="26" height="8">
               <path class="line mount" d="M0 4H26" />
             </svg>
-            ボリュームを使う
+            {t("ボリュームを使う", "uses a volume")}
           </span>
         )}
       </p>}

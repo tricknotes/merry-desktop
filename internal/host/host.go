@@ -124,7 +124,8 @@ func (o Options) find(f *endpoint.Finder) func(context.Context) []endpoint.Endpo
 				continue
 			}
 			if o.OwnVM != "" && strings.EqualFold(e.Distro(), o.OwnVM) {
-				e.Name = "このアプリの VM"
+				e.Own = true
+				e = e.Named()
 			}
 			out = append(out, e)
 		}

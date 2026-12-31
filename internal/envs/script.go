@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // The scripts run in the POSIX shell of the machine that has the project: this
@@ -86,14 +88,16 @@ func readScript(p Place) string {
 // The scripts exit with 83 or 84, which docker compose does not use.
 //
 // check runs after Config.With has set its variables.
-const check = `need=$1; shift; none=
+func check() string {
+	return `need=$1; shift; none=
 for n in $need; do eval "v=\${$n-}"; case "$v" in ""|op://*) none="$none $n";; esac; done
 v=
 if [ -n "$none" ]; then
-  echo "merry: 値のない環境変数があります:$none" >&2
+  echo "merry: ` + i18n.T("値のない環境変数があります:", "Environment variables without a value:") + `$none" >&2
   [ "$STRICT" = no ] || exit 83
 fi
 exec "$@"`
+}
 
 // runScript gets the values and runs cmd with them. need are the variables that
 // must have a value by then.
@@ -102,9 +106,9 @@ func runScript(p Place, c Config, names, need, cmd []string, strict bool) string
 	b.WriteString("{\n" + p.enter())
 	b.WriteString(`cr=$(printf '\r')
 get() {
-  v=$(sh -c "$2") || { echo "merry: $1 の値を取り出せませんでした: $2" >&2; exit 84; }
+  v=$(sh -c "$2") || { echo "merry: ` + i18n.T("$1 の値を取り出せませんでした", "Could not get the value of $1") + `: $2" >&2; exit 84; }
   v=${v%"$cr"}
-  [ -n "$v" ] || { echo "merry: $1 の値が空でした: $2" >&2; exit 84; }
+  [ -n "$v" ] || { echo "merry: ` + i18n.T("$1 の値が空でした", "The value of $1 was empty") + `: $2" >&2; exit 84; }
   export "$1=$v"
 }
 `)
@@ -113,9 +117,9 @@ get() {
 			b.WriteString("get " + quote(n) + " " + quote(s.Command) + "\n")
 		}
 	}
-	inner := "STRICT=yes\n" + check
+	inner := "STRICT=yes\n" + check()
 	if !strict {
-		inner = "STRICT=no\n" + check
+		inner = "STRICT=no\n" + check()
 	}
 	run := append([]string{"sh", "-c", inner, "merry", strings.Join(need, " ")}, cmd...)
 	if c.With != "" {
@@ -171,23 +175,23 @@ func TryCommand(ctx context.Context, p Place, command string) (Try, error) {
 	}
 	i := strings.LastIndex(out, "\n"+mark)
 	if i < 0 {
-		return Try{}, errors.New("コマンドの結果を読めませんでした")
+		return Try{}, errors.New(i18n.T("コマンドの結果を読めませんでした", "Could not read the result of the command"))
 	}
 	said := strings.TrimSpace(out[:i])
 	f := strings.Fields(out[i+1+len(mark):])
 	if len(f) != 2 {
-		return Try{}, errors.New("コマンドの結果を読めませんでした")
+		return Try{}, errors.New(i18n.T("コマンドの結果を読めませんでした", "Could not read the result of the command"))
 	}
 	count, _ := strconv.Atoi(f[1])
 	switch {
 	case f[0] == "127" || f[0] == "126":
-		return Try{Unknown: true, Message: strings.TrimSpace("実行できないコマンドです。値そのものではなく、値を出すコマンドを指定してください。\n" + said)}, nil
+		return Try{Unknown: true, Message: strings.TrimSpace(i18n.T("実行できないコマンドです。値そのものではなく、値を出すコマンドを指定してください。\n", "This command cannot be run. Give a command that prints the value, not the value itself.\n") + said)}, nil
 	case f[0] != "0":
-		return Try{Message: strings.TrimSpace(fmt.Sprintf("値を取り出せませんでした(終了コード %s)。\n%s", f[0], said))}, nil
+		return Try{Message: strings.TrimSpace(fmt.Sprintf(i18n.T("値を取り出せませんでした(終了コード %s)。\n%s", "Could not get the value (exit code %s).\n%s"), f[0], said))}, nil
 	case count == 0:
-		return Try{Message: "コマンドは成功しましたが、値が空でした。"}, nil
+		return Try{Message: i18n.T("コマンドは成功しましたが、値が空でした。", "The command succeeded, but the value was empty.")}, nil
 	case count > 1:
-		return Try{OK: true, Message: fmt.Sprintf("値を取り出せました。%d 行あります。1行目だけを使うときは、うしろに | head -n 1 を付けてください。", count)}, nil
+		return Try{OK: true, Message: fmt.Sprintf(i18n.T("値を取り出せました。%d 行あります。1行目だけを使うときは、うしろに | head -n 1 を付けてください。", "Got the value. It has %d lines. To use only the first one, add | head -n 1 at the end."), count)}, nil
 	}
-	return Try{OK: true, Message: "値を取り出せました。"}, nil
+	return Try{OK: true, Message: i18n.T("値を取り出せました。", "Got the value.")}, nil
 }

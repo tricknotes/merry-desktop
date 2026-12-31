@@ -1,9 +1,12 @@
 // What could be removed, and why (F-34).
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { count, t } from "../i18n";
 import { api, type Group, type Item, type Section } from "./api";
 import { bytes, KIND_LABEL, shortDir } from "./format";
 import { countByKind, KeptList, RemoveDialog, totalSize, type Picked } from "./remove";
 import { Check, Empty, message, Spinner } from "./ui";
+
+const amount = (items: Item[]): string => t(`${items.length} 件・約 ${bytes(totalSize(items))}`, `${count(items.length, "item")} · about ${bytes(totalSize(items))}`);
 
 const keyOf = (i: Item): string => `${i.kind} ${i.id}`;
 
@@ -52,11 +55,11 @@ export function CleanupPage({ engine }: { engine: string }) {
     <div class="page cleanup">
       <header class="top">
         <div>
-          <h1>かたづけ</h1>
-          <p class="muted">消してよいと確かめられたものだけを、はじめから選んであります。</p>
+          <h1>{t("かたづけ", "Clean up")}</h1>
+          <p class="muted">{t("消してよいと確かめられたものだけを、はじめから選んであります。", "Only what is certain to be safe to remove is selected at first.")}</p>
         </div>
         <button type="button" disabled={!sections && !error} onClick={() => setRound(round + 1)}>
-          調べ直す
+          {t("調べ直す", "Check again")}
         </button>
       </header>
       {error && (
@@ -64,10 +67,10 @@ export function CleanupPage({ engine }: { engine: string }) {
           {error}
         </p>
       )}
-      {!sections && !error && <Spinner>不要なものを探し、容量を測っています</Spinner>}
+      {!sections && !error && <Spinner>{t("不要なものを探し、容量を測っています", "Looking for unused resources and measuring their size")}</Spinner>}
       {sections?.length === 0 && (
-        <Empty title="かたづけるものはありません">
-          <p>不要なコンテナ、ボリューム、イメージは見つかりませんでした。</p>
+        <Empty title={t("かたづけるものはありません", "There is nothing to clean up")}>
+          <p>{t("不要なコンテナ、ボリューム、イメージは見つかりませんでした。", "No unused containers, volumes or images were found.")}</p>
         </Empty>
       )}
       {sections?.map((s) => (
@@ -75,7 +78,7 @@ export function CleanupPage({ engine }: { engine: string }) {
           <h2>
             {s.title}
             <small>
-              {s.groups.reduce((n, g) => n + g.items.length, 0)} 件・約 {bytes(totalSize(s.groups.flatMap((g) => g.items)))}
+              {amount(s.groups.flatMap((g) => g.items))}
             </small>
           </h2>
           <p class="muted">{s.why}</p>
@@ -90,16 +93,16 @@ export function CleanupPage({ engine }: { engine: string }) {
             {selection.length > 0 ? (
               <>
                 <b>
-                  {selection.length} 件・約 {bytes(totalSize(selection))}
+                  {amount(selection)}
                 </b>{" "}
                 <small>{countByKind(selection)}</small>
               </>
             ) : (
-              "消すものを選んでください"
+              t("消すものを選んでください", "Choose what to remove")
             )}
           </span>
           <button type="button" class="primary" disabled={selection.length === 0} onClick={() => setAsking(true)}>
-            確認して削除
+            {t("確認して削除", "Review and remove")}
           </button>
         </footer>
       )}

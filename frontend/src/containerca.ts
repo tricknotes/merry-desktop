@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { call } from "./native";
 
 const box = document.querySelector<HTMLInputElement>("#container-ca")!;
@@ -10,8 +11,8 @@ box.addEventListener("change", async () => {
   try {
     await call("SetContainerCA", enable);
     messageEl.textContent = enable
-      ? "オンにしました。これから作るコンテナに反映されます。"
-      : "オフにしました。これから作るコンテナには渡しません。";
+      ? t("オンにしました。これから作るコンテナに反映されます。", "Turned on. It applies to containers created from now on.")
+      : t("オフにしました。これから作るコンテナには渡しません。", "Turned off. Containers created from now on do not get it.");
   } catch (error) {
     box.checked = !enable;
     messageEl.textContent = String(error);

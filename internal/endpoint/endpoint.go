@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Endpoint is one way to reach an engine.
@@ -30,8 +32,25 @@ type Endpoint struct {
 	// wsl://<distro>. It is shown to the user.
 	Address string `json:"address"`
 
+	// Own: it is the VM of the app.
+	Own bool `json:"-"`
+
 	tlsDir     string // a context's certificates
 	skipVerify bool
+}
+
+const defaultID = "default"
+
+// Named returns the endpoint with its name in the current language, if the name
+// is one of the app's and not a proper one.
+func (e Endpoint) Named() Endpoint {
+	switch {
+	case e.Own:
+		e.Name = i18n.T("このアプリの VM", "VM of this app")
+	case e.ID == defaultID:
+		e.Name = i18n.T("既定のエンジン", "Default engine")
+	}
+	return e
 }
 
 // Remote reports whether the engine runs on another machine, so that the
@@ -178,17 +197,17 @@ func (f *Finder) sockets() []Endpoint {
 	if f.GOOS == "windows" {
 		var out []Endpoint
 		for _, p := range []struct{ id, name, pipe string }{
-			{"default", "既定のエンジン", "docker_engine"},
+			{defaultID, "", "docker_engine"},
 			{"desktop-linux", "Docker Desktop", "dockerDesktopLinuxEngine"},
 		} {
 			if _, err := os.Stat(`\\.\pipe\` + p.pipe); err == nil {
-				out = append(out, Endpoint{ID: p.id, Name: p.name, Address: "npipe:////./pipe/" + p.pipe})
+				out = append(out, Endpoint{ID: p.id, Name: p.name, Address: "npipe:////./pipe/" + p.pipe}.Named())
 			}
 		}
 		return out
 	}
 	candidates := []struct{ id, name, path string }{
-		{"default", "既定のエンジン", "/var/run/docker.sock"},
+		{defaultID, "", "/var/run/docker.sock"},
 		{"desktop", "Docker Desktop", filepath.Join(f.Home, ".docker/run/docker.sock")},
 		{"colima", "Colima", filepath.Join(f.Home, ".colima/default/docker.sock")},
 		{"rancher-desktop", "Rancher Desktop", filepath.Join(f.Home, ".rd/docker.sock")},
@@ -209,7 +228,7 @@ func (f *Finder) sockets() []Endpoint {
 			continue
 		}
 		real[target] = true
-		out = append(out, Endpoint{ID: c.id, Name: c.name, Address: "unix://" + c.path})
+		out = append(out, Endpoint{ID: c.id, Name: c.name, Address: "unix://" + c.path}.Named())
 	}
 	return out
 }
@@ -218,7 +237,7 @@ func (f *Finder) sockets() []Endpoint {
 func (e Endpoint) Dial(ctx context.Context) (net.Conn, error) {
 	u, err := url.Parse(e.Address)
 	if err != nil {
-		return nil, fmt.Errorf("接続先 %q を読めません", e.Address)
+		return nil, fmt.Errorf(i18n.T("接続先 %q を読めません", "Cannot read the endpoint %q"), e.Address)
 	}
 	switch u.Scheme {
 	case "unix":
@@ -243,7 +262,7 @@ func (e Endpoint) Dial(ctx context.Context) (net.Conn, error) {
 	case "wsl":
 		return dialCommand("wsl.exe", "--distribution", e.Distro(), "--exec", "sh", "-c", wslDialScript)
 	}
-	return nil, fmt.Errorf("この形式の接続先には対応していません: %s", e.Address)
+	return nil, fmt.Errorf(i18n.T("この形式の接続先には対応していません: %s", "Endpoints of this kind are not supported: %s"), e.Address)
 }
 
 // wslDialScript connects standard input and output to the engine in the
@@ -254,7 +273,7 @@ exec docker --context default system dial-stdio`
 func sshArgs(u *url.URL) ([]string, error) {
 	host := u.Hostname()
 	if host == "" || strings.HasPrefix(host, "-") || strings.HasPrefix(u.User.Username(), "-") {
-		return nil, errors.New("ssh の接続先が正しくありません")
+		return nil, errors.New(i18n.T("ssh の接続先が正しくありません", "The ssh endpoint is not valid"))
 	}
 	// BatchMode: there is no terminal to ask for a password.
 	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10"}
@@ -275,14 +294,14 @@ func (e Endpoint) tlsConfig(host string) (*tls.Config, error) {
 	if ca, err := os.ReadFile(filepath.Join(e.tlsDir, "ca.pem")); err == nil {
 		cfg.RootCAs = x509.NewCertPool()
 		if !cfg.RootCAs.AppendCertsFromPEM(ca) {
-			return nil, errors.New("CA 証明書を読めません")
+			return nil, errors.New(i18n.T("CA 証明書を読めません", "Cannot read the CA certificate"))
 		}
 	}
 	cert, key := filepath.Join(e.tlsDir, "cert.pem"), filepath.Join(e.tlsDir, "key.pem")
 	if _, err := os.Stat(cert); err == nil {
 		pair, err := tls.LoadX509KeyPair(cert, key)
 		if err != nil {
-			return nil, fmt.Errorf("クライアント証明書を読めません: %w", err)
+			return nil, fmt.Errorf(i18n.T("クライアント証明書を読めません: %w", "Cannot read the client certificate: %w"), err)
 		}
 		cfg.Certificates = []tls.Certificate{pair}
 	}

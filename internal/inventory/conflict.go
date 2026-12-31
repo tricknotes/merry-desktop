@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Conflict is a port or a container name that something else has (F-40).
@@ -33,29 +35,29 @@ type Holder struct {
 
 func (h Holder) String() string {
 	if h.Project == "" {
-		return "コンテナ " + h.Name
+		return i18n.T("コンテナ ", "container ") + h.Name
 	}
-	return h.Project + " の " + h.Service
+	return i18n.T(h.Project+" の "+h.Service, h.Service+" of "+h.Project)
 }
 
 // Reason explains the conflict, for people.
 func (c Conflict) Reason() string {
-	what := "コンテナ名 " + c.Name
+	what := i18n.T("コンテナ名 ", "The container name ") + c.Name
 	if c.Port != 0 {
-		what = fmt.Sprintf("ポート %d", c.Port)
+		what = fmt.Sprintf(i18n.T("ポート %d", "Port %d"), c.Port)
 		if c.Proto == "udp" {
 			what += "/udp"
 		}
 	}
 	switch {
 	case c.Holder != nil && c.Port == 0:
-		return fmt.Sprintf("%s は %s が使っているので、作れません", what, c.Holder)
+		return fmt.Sprintf(i18n.T("%s は %s が使っているので、作れません", "%s is used by %s, so it cannot be created"), what, c.Holder)
 	case c.Holder != nil:
-		return fmt.Sprintf("%s は %s が使っているので、起動できません", what, c.Holder)
+		return fmt.Sprintf(i18n.T("%s は %s が使っているので、起動できません", "%s is used by %s, so it cannot start"), what, c.Holder)
 	case c.Outside:
-		return what + " を、このエンジンのコンテナではないプログラムが使っていたので、起動できませんでした"
+		return what + i18n.T(" を、このエンジンのコンテナではないプログラムが使っていたので、起動できませんでした", " was in use by a program that is not a container of this engine, so it could not start")
 	}
-	return what + " が使われていたので起動できませんでした。今使っているコンテナはありません"
+	return what + i18n.T(" が使われていたので起動できませんでした。今使っているコンテナはありません", " was in use, so it could not start. No container uses it now")
 }
 
 // What the engine says. Docker Desktop forwards ports with a program of its
