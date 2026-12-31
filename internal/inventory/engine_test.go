@@ -231,3 +231,23 @@ func TestEngineRefusesWhatIsInUse(t *testing.T) {
 		t.Errorf("running = %s", got)
 	}
 }
+
+func TestEngineShowsAStopAtOnce(t *testing.T) {
+	m := realManager(t)
+	const name = "merry-test-stop"
+	t.Cleanup(func() { docker(t, "", "rm", "-f", name) })
+	docker(t, "", "create", "--name", name, "--init", "--label", "com.docker.compose.project="+name, "--label", "com.docker.compose.service=app",
+		"--health-cmd", "true", "--health-interval", "1s", "alpine:3.22", "sleep", "600")
+	ctx := context.Background()
+	for range 5 {
+		if err := m.ActOnProject(ctx, name, nil, ActionStart); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.ActOnProject(ctx, name, nil, ActionStop); err != nil {
+			t.Fatal(err)
+		}
+		if p := find(t, m, name); p.Active() {
+			t.Fatalf("still active: %+v", p.Containers())
+		}
+	}
+}

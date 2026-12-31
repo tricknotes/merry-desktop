@@ -1,6 +1,6 @@
 /**
  * A small SVG line chart with a shared time axis, a crosshair and a tooltip.
- * Colors come from the categorical palette in style.css (--series-1 .. 8,
+ * Colors come from the categorical palette in chart.css (--series-1 .. 8,
  * --series-other), so they follow light and dark mode.
  */
 
@@ -98,7 +98,7 @@ export function drawLineChart(box: HTMLElement, opts: ChartOptions): void {
       }
       run++;
     });
-    if (d) svg.append(el("path", { d, stroke: s.color, class: "line" }));
+    if (d) svg.append(el("path", { d, style: `stroke: ${s.color}`, class: "line" }));
   }
 
   // Direct labels at the line ends, spread so they do not overlap.

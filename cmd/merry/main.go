@@ -30,6 +30,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   rebuild  サービスのイメージをビルドし直し、そのコンテナだけを入れ替える
   wait     準備が終わるまで待つ。失敗が確かになったら、理由を表示して終わる
   why      動かないサービスの理由を、ログや足りない環境変数とともに表示する
+  builds   ビルドの履歴と、失敗した行、時間のかかった段階を表示する
   shell    コンテナの中でシェルかコマンドを動かす
   snapshot ボリュームのデータを保存し、その時点に戻す
   env      環境変数の一覧と、値の取り出し方の設定
@@ -42,6 +43,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry up                          このフォルダの Compose プロジェクトを起動する
   merry up && merry wait            起動し、準備が終わるまで待つ
   merry rebuild api                 api だけをビルドし直して入れ替える
+  merry builds -failed              最後に失敗したビルドの、失敗した行と出力を表示する
   merry shell api                   api のコンテナでシェルを開く
   merry shell db -- psql -U postgres
                                     db のコンテナでコマンドを動かす
@@ -53,7 +55,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry clean -gone -yes            フォルダがなくなったプロジェクトのものだけを消す
   merry clean -project shop -stop   shop のコンテナやボリュームを表示する(-yes で停止して削除)
 
-オプションは merry <コマンド> -h で表示します。status、wait、why、snapshot、env、link、clean は -json で JSON を出力します。
+オプションは merry <コマンド> -h で表示します。status、wait、why、builds、snapshot、env、link、clean は -json で JSON を出力します。
 wait と why は、プロジェクト名を省くと、いまのフォルダのものを使います。
 wait の終了コードは、準備ができたら 0、失敗したら 1、時間切れなら 124 です。
 `
@@ -120,6 +122,8 @@ func run(args []string) error {
 		return a.wait(ctx, args)
 	case "why":
 		return a.why(ctx, args)
+	case "builds":
+		return a.builds(ctx, args)
 	case "shell":
 		return a.shell(ctx, args)
 	case "snapshot":

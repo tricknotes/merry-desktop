@@ -16,6 +16,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/appservice"
 	"github.com/tricknotes/merry-desktop/internal/devui"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/host"
 )
 
 // ui serves the main window to a browser on this machine (F-37).
@@ -36,6 +37,7 @@ func (a *app) ui(ctx context.Context, args []string) error {
 	service := appservice.New(nil, a.store, nil)
 	service.Board = a.board
 	service.Envs = a.envs
+	service.History = host.NewHistory(a.board)
 	defer service.CloseShells()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {

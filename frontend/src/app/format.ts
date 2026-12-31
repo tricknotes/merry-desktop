@@ -42,6 +42,11 @@ export function ago(time: string, now = Date.now()): string {
   return `${Math.floor(s / 86400)} 日前`;
 }
 
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds.toFixed(1)} 秒`;
+  return `${Math.floor(seconds / 60)} 分 ${Math.floor(seconds % 60)} 秒`;
+}
+
 /** What the project is linked to and cannot use now. */
 export const unmet = (p: Project): Need[] => p.needs.filter((n) => n.progress !== "ready");
 

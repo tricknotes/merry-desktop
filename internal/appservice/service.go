@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/builds"
 	"github.com/tricknotes/merry-desktop/internal/core"
 	"github.com/tricknotes/merry-desktop/internal/host"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
@@ -33,6 +34,8 @@ type Service struct {
 	Settings *settings.Store
 	// Envs hands variables to docker compose (F-38).
 	Envs *host.Envs
+	// History reads the builds (F-46). nil: there is none.
+	History *builds.History
 	// Emit sends an event to the windows. It must not block.
 	Emit func(name string, data any)
 	// BackupDir is the host folder for volume backups (I-03).
