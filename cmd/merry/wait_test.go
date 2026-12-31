@@ -30,9 +30,10 @@ func TestPrintReport(t *testing.T) {
 	var out bytes.Buffer
 	printReport(&out, report{Project: "shop", Result: inventory.Broken, Services: []finding{
 		{Check: inventory.Check{Service: "db", Progress: inventory.Broken, Reason: "だめ", Affects: []string{"api"}, Output: "no\nindex"}, Logs: []logLine{{Text: "boom"}}},
+		{Check: inventory.Check{Service: "cache", Progress: inventory.Broken, Stopped: true, Reason: "止まっています"}},
 		{Check: inventory.Check{Service: "web", Progress: inventory.Ready}},
-	}, Missing: []envs.Variable{{Name: "SECRET", Services: []string{"api"}}}})
-	for _, want := range []string{"✗ 異常  db: だめ", "影響: api", "      no\n      index\n", "      boom\n", "SECRET(api)"} {
+	}, Absent: []string{"app", "seed"}, Missing: []envs.Variable{{Name: "SECRET", Services: []string{"api"}}}})
+	for _, want := range []string{"✗ 異常  db: だめ", "影響: api", "      no\n      index\n", "      boom\n", "SECRET(api)", "- 停止  cache: 止まっています", "未作成: app, seed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}
