@@ -1220,3 +1220,12 @@ dialog progress {
 .env > .actions {
   margin-top: 16px;
 }
+.choice {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.choice small {
+  display: block;
+  color: var(--muted);
+}

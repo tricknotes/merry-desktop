@@ -94,4 +94,18 @@ func (s *Service) UpProject(project string) error {
 	return err
 }
 
+// RebuildService builds one service again and replaces only its containers
+// (F-42). freshVolumes also empties its anonymous volumes.
+func (s *Service) RebuildService(project, service string, freshVolumes bool) error {
+	ctx, cancel := context.WithTimeout(context.Background(), upTimeout)
+	defer cancel()
+	p, err := s.Board.Project(ctx, project)
+	if err != nil {
+		return err
+	}
+	err = s.starter().Rebuild(ctx, p, service, freshVolumes)
+	s.emit(EventBoard, nil)
+	return err
+}
+
 func (s *Service) starter() host.Starter { return host.Starter{Board: s.Board, Envs: s.Envs} }

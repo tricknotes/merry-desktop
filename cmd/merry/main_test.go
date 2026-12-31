@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,18 @@ func TestPrintPlanMarksWhatIsSelected(t *testing.T) {
 	for _, want := range []string{"[x] ボリューム v  1.5 kB", "[ ] ボリューム data", "2 件(約 3.0 kB)", "動いているコンテナが 1 個"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestRebuildArgs(t *testing.T) {
+	files, services, fresh, err := rebuildArgs([]string{"-f", "a.yml", "api", "-fresh-volumes", "--file=b.yml", "web"})
+	if err != nil || !fresh || !slices.Equal(files, []string{"a.yml", "b.yml"}) || !slices.Equal(services, []string{"api", "web"}) {
+		t.Errorf("files %v, services %v, fresh %v, %v", files, services, fresh, err)
+	}
+	for _, bad := range [][]string{nil, {"-f", "a.yml"}, {"--build", "api"}, {"api", "-f"}} {
+		if _, _, _, err := rebuildArgs(bad); err == nil {
+			t.Errorf("%q was accepted", bad)
 		}
 	}
 }

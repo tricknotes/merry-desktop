@@ -6,7 +6,7 @@ import { Graph } from "./graph";
 import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
 import { RemoveProjectDialog } from "./remove";
-import { Empty, FolderLine, Ports, State, StateMark, useBusy } from "./ui";
+import { Empty, FolderLine, Ports, Spinner, State, StateMark, useBusy } from "./ui";
 import { upCommand } from "./format";
 import { go } from "./route";
 
@@ -29,6 +29,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const [selected, setSelected] = useState("");
   const [removing, setRemoving] = useState(false);
   const [busy, error, run, clear] = useBusy();
+  const [rebuilding, setRebuilding] = useState("");
   useEffect(() => {
     setSelected("");
     clear();
@@ -47,6 +48,11 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const containers = project.services.flatMap((s) => s.containers);
   const active = containers.some((c) => c.state === "running" || c.state === "paused" || c.state === "restarting");
   const act = (action: Action, services: string[] = []) => run(() => api.actOnProject(name, services, action));
+  const rebuild = async (service: string, freshVolumes: boolean) => {
+    setRebuilding(service);
+    await run(() => api.rebuildService(name, service, freshVolumes));
+    setRebuilding("");
+  };
   const service = project.services.find((s) => `s:${s.name}` === selected);
   const missing = env.view?.variables.filter((v) => v.state === "missing").map((v) => v.name) ?? [];
   const current = (TABS.find(([t]) => t === tab)?.[0] ?? "graph") as Tab;
@@ -81,6 +87,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
         )}
       </header>
       {removing && <RemoveProjectDialog name={name} onClose={() => setRemoving(false)} />}
+      {rebuilding && <Spinner>{rebuilding} を作り直しています。ビルドの間は、いまのコンテナが動き続けます…</Spinner>}
       {error && (
         <p class="error" role="alert">
           {error}
@@ -120,7 +127,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {current === "graph" && (
             <div class="split">
               <Graph project={project} volumes={snap.volumes} selected={selected} onSelect={setSelected} />
-              {service && !service.absent && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
+              {service && !service.absent && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} rebuild={rebuild} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
               {service?.absent && <AbsentPanel project={project} service={service} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
               {selected.startsWith("v:") && <VolumePanel snap={snap} name={selected.slice(2)} onClose={() => setSelected("")} />}
             </div>
@@ -227,6 +234,7 @@ function ServicePanel(props: {
   snap: Snapshot;
   busy: boolean;
   act: (a: Action, services: string[]) => void;
+  rebuild: (service: string, freshVolumes: boolean) => Promise<void>;
   onSelect: (service: string) => void;
   onClose: () => void;
 }) {
@@ -235,7 +243,12 @@ function ServicePanel(props: {
   const output = s.containers.find((c) => c.output)?.output;
   const stateOf = (name: string) => props.project.services.find((x) => x.name === name)?.health ?? "stopped";
   const [showLogs, setShowLogs] = useState(false);
-  useEffect(() => setShowLogs(s.health === "failed"), [s.name]);
+  const [freshVolumes, setFreshVolumes] = useState(false);
+  const anonymous = s.volumes.filter((m) => snap.volumes.find((v) => v.name === m.name)?.anonymous);
+  useEffect(() => {
+    setShowLogs(s.health === "failed");
+    setFreshVolumes(false);
+  }, [s.name]);
   return (
     <aside class="panel" aria-label={s.name}>
       <header>
@@ -268,10 +281,27 @@ function ServicePanel(props: {
         <button type="button" disabled={busy || !active} onClick={() => act("restart", [s.name])}>
           再起動
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          title="イメージをビルドし直し(ビルドの設定があるとき)、このサービスのコンテナだけを入れ替えます。環境変数と Compose ファイルの変更も反映します"
+          onClick={() => void props.rebuild(s.name, freshVolumes)}
+        >
+          作り直す
+        </button>
         <button type="button" aria-pressed={showLogs} onClick={() => setShowLogs(!showLogs)}>
           ログ
         </button>
       </div>
+      {anonymous.length > 0 && (
+        <label class="choice">
+          <input type="checkbox" checked={freshVolumes} disabled={busy} onChange={(e) => setFreshVolumes(e.currentTarget.checked)} />
+          <span>
+            作り直すとき、{anonymous.map((m) => m.target).join("、")} も新しくする
+            <small>匿名ボリュームです。いまの中身は引き継がず、古いものは「かたづけ」に出ます</small>
+          </span>
+        </label>
+      )}
       {showLogs && <Logs containers={s.containers} />}
       <dl>
         <dt>イメージ</dt>
