@@ -99,6 +99,7 @@ func (s *Service) UpProject(project string) error {
 		}
 	}
 	err = envs.Run(ctx, place, c, view, place.Compose(args...)...)
+	err = s.Board.Explain(ctx, err)
 	s.emit(EventBoard, nil)
 	return err
 }

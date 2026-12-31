@@ -60,10 +60,26 @@ export interface Container {
   mounts: Mount[];
   networks: string[];
 }
+export interface Holder {
+  id: string;
+  name: string;
+  /** "" outside Compose */
+  project: string;
+  service: string;
+}
+/** A port or a container name that something else has. */
+export interface Conflict {
+  port: number;
+  proto: string;
+  name: string;
+  holder: Holder | null;
+  outside: boolean;
+}
 export interface Service {
   name: string;
   health: Health;
   reason: string;
+  conflict: Conflict | null;
   image: string;
   containers: Container[];
   /** In the Compose file, but without a container. */

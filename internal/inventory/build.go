@@ -112,6 +112,8 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		}
 	}
 
+	explainConflicts(services, snap.Loose)
+
 	for _, v := range raw.Volumes {
 		vol := Volume{
 			Name: v.Name, Short: v.Labels[labelVolume], Project: v.Labels[labelProject], Driver: v.Driver,
@@ -177,6 +179,31 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 	return snap
 }
 
+// explainConflicts replaces the words of the engine about a port or a name in
+// use by who has it.
+func explainConflicts(services map[string]map[string][]Container, loose []Container) {
+	all := slices.Clone(loose)
+	for _, p := range services {
+		for _, cs := range p {
+			all = append(all, cs...)
+		}
+	}
+	explain := func(cs []Container) {
+		for i := range cs {
+			if c := cs[i].conflict; c != nil {
+				c.find(all, cs[i].ID)
+				cs[i].Reason = c.Reason()
+			}
+		}
+	}
+	explain(loose)
+	for _, p := range services {
+		for _, cs := range p {
+			explain(cs)
+		}
+	}
+}
+
 // rank orders what needs attention first.
 func rank(h Health) int {
 	return slices.Index([]Health{Failed, Warning, Starting, OK, Done, Stopped}, h)
@@ -207,6 +234,9 @@ func container(rc dockerapi.Container, d dockerapi.ContainerDetail, inspected bo
 		c.ExitCode = exitCode(rc.Status)
 	}
 	c.Health, c.Reason = judge(rc, d, c.ExitCode)
+	if c.Health == Failed && !c.Active() {
+		c.conflict = parseConflict(d.State.Error)
+	}
 	if h := d.State.Health; h != nil && c.Health != OK && c.Active() {
 		for i := len(h.Log) - 1; i >= 0; i-- {
 			if h.Log[i].ExitCode != 0 {
@@ -312,6 +342,11 @@ func buildServices(byName map[string][]Container, depends map[string][]Dependenc
 			s.DependsOn = append(s.DependsOn, d)
 		}
 		s.Health, s.Reason = serviceHealth(s.Containers)
+		for _, c := range s.Containers {
+			if s.Conflict == nil && !c.OneOff && s.Health == Failed {
+				s.Conflict = c.conflict
+			}
+		}
 		if jobs[n] && s.Health == OK {
 			s.Health, s.Reason = Starting, "完了を待っています"
 		}

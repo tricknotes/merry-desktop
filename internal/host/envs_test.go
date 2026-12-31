@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
 const composeFile = `
@@ -273,5 +275,53 @@ func TestEngineUp(t *testing.T) {
 	out, err := exec.Command("docker", "exec", p.Name+"-app-1", "printenv", "SECRET", "TOKEN", "CLIENT_ID").Output()
 	if err != nil || string(out) != "s3cret'value\ntok\nfrom-dotenv\n" {
 		t.Errorf("printenv: %q, %v", out, err)
+	}
+}
+
+// Two projects that want the same port and container name (F-40).
+func TestEngineConflicts(t *testing.T) {
+	if os.Getenv("MERRY_TEST_ENGINE") == "" {
+		t.Skip("set MERRY_TEST_ENGINE=1 to use the Docker Engine of this machine")
+	}
+	board := NewManager(Options{DataDir: t.TempDir()})
+	compose := func(name string, args ...string) (string, error) {
+		cmd := exec.Command("docker", append([]string{"compose", "-p", name}, args...)...)
+		cmd.Dir = t.TempDir()
+		file := `services:
+  web: {image: "alpine:3.22", command: sleep 600, init: true, ports: ["18097:80"]}
+  named: {image: "alpine:3.22", command: sleep 600, init: true, container_name: merry-test-conflict-named}
+`
+		if err := os.WriteFile(filepath.Join(cmd.Dir, "compose.yml"), []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	const a, b = "merry-test-conflict-a", "merry-test-conflict-b"
+	t.Cleanup(func() {
+		for _, n := range []string{a, b} {
+			if out, err := compose(n, "down", "-t", "1"); err != nil {
+				t.Errorf("down: %v\n%s", err, out)
+			}
+		}
+	})
+	if out, err := compose(a, "up", "-d"); err != nil {
+		t.Fatalf("up: %v\n%s", err, out)
+	}
+	for service, want := range map[string]string{
+		"web":   "ポート 18097 は " + a + " の web が使っているので、起動できません",
+		"named": "コンテナ名 merry-test-conflict-named は " + a + " の named が使っているので、作れません",
+	} {
+		out, err := compose(b, "up", "-d", service)
+		if err == nil {
+			t.Fatalf("%s started", service)
+		}
+		if got := board.Explain(context.Background(), errors.New(out)).Error(); !strings.Contains(got, want) || strings.Contains(got, "already") {
+			t.Errorf("explained = %s", got)
+		}
+	}
+	err := board.ActOnProject(context.Background(), b, nil, inventory.ActionStart)
+	if err == nil || !strings.Contains(err.Error(), "ポート 18097 は") {
+		t.Errorf("start: %v", err)
 	}
 }

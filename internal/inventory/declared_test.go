@@ -17,7 +17,7 @@ func TestServicesWithoutContainers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	addAbsent(&p, declared)
+	addAbsent(&p, declared, nil)
 	if len(p.Services) != 3 || p.Health != OK || service(t, p, "db").Absent {
 		t.Fatalf("project = %s with %d services", p.Health, len(p.Services))
 	}
@@ -32,7 +32,7 @@ func TestAbsentServicesAreNotOfferedForCleanup(t *testing.T) {
 	var f fake
 	f.container("app", "db", "running", "Up 3 minutes", "")
 	snap := Build(f.raw, nil, now)
-	addAbsent(&snap.Projects[0], []Declared{{Name: "web"}})
+	addAbsent(&snap.Projects[0], []Declared{{Name: "web"}}, nil)
 	plan := PlanCleanup(snap, dockerapi.DiskUsage{}, nil, now)
 	for _, s := range plan.Sections {
 		for _, g := range s.Groups {

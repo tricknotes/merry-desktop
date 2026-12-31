@@ -270,13 +270,14 @@ func (m *Manager) build(ctx context.Context, c *connection, raw Raw) Snapshot {
 				ps = append(ps, p)
 			}
 		}
+		all := allContainers(snap)
 		_ = parallel(ps, func(p *Project) error {
 			declared, err := m.Declared(ctx, *p)
 			if err != nil {
 				m.log().Debug("read the Compose files", "project", p.Name, "err", err)
 				return nil
 			}
-			addAbsent(p, declared)
+			addAbsent(p, declared, all)
 			return nil
 		})
 	}

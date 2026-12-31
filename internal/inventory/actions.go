@@ -26,7 +26,7 @@ const waitLimit = 2 * time.Minute
 
 // ActOnContainer starts, stops or restarts one container.
 func (m *Manager) ActOnContainer(ctx context.Context, id string, a Action) error {
-	return m.use(ctx, func(c *connection) error { return act(ctx, c.client, id, a) })
+	return m.Explain(ctx, m.use(ctx, func(c *connection) error { return act(ctx, c.client, id, a) }))
 }
 
 func act(ctx context.Context, c *dockerapi.Client, id string, a Action) error {
@@ -59,7 +59,7 @@ func (m *Manager) ActOnProject(ctx context.Context, name string, services []stri
 	p := snap.Projects[i]
 	picked := func(s string) bool { return len(services) == 0 || slices.Contains(services, s) }
 	levels := startOrder(p.Services)
-	return m.use(ctx, func(c *connection) error {
+	return m.Explain(ctx, m.use(ctx, func(c *connection) error {
 		if a == ActionStop || (a == ActionRestart && len(services) == 0) {
 			for i := len(levels) - 1; i >= 0; i-- {
 				if err := eachContainer(levels[i], picked, func(ctr Container) error {
@@ -91,7 +91,7 @@ func (m *Manager) ActOnProject(ctx context.Context, name string, services []stri
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 func eachContainer(level []Service, picked func(string) bool, f func(Container) error) error {

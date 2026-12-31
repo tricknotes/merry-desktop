@@ -15,6 +15,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
 const envUsage = `使い方: merry env [-f ファイル] <操作>
@@ -113,7 +114,11 @@ func (a *app) up(ctx context.Context, args []string) error {
 		}
 	}
 	cmd := p.place.Compose(append([]string{"up", "-d"}, rest...)...)
-	return attached(envs.Script(p.place, p.config, p.view, skip, true, cmd...))
+	err = attached(envs.Script(p.place, p.config, p.view, skip, true, cmd...))
+	if err != nil {
+		a.explainUp(ctx, p)
+	}
+	return err
 }
 
 // attached runs a script in the terminal of the user.
@@ -390,6 +395,44 @@ func printEnv(out io.Writer, v envs.View) {
 	if len(v.Missing()) > 0 && v.With == "" {
 		for _, w := range v.WithSuggestions {
 			fmt.Fprintf(out, "まとめて渡す候補: merry env with %s\n", shellWord(w))
+		}
+	}
+}
+
+// explainUp says, after docker compose failed, who has the ports and names it
+// needs. The error itself went to the terminal.
+func (a *app) explainUp(ctx context.Context, p project) {
+	words := p.place.Compose("config", "--no-interpolate", "--format", "json")
+	for i, w := range words {
+		words[i] = shellWord(w)
+	}
+	out, err := p.place.Shell(ctx, "cd "+shellWord(p.place.Dir)+" && exec "+strings.Join(words, " ")+" </dev/null")
+	if err != nil {
+		return
+	}
+	name, declared, err := inventory.ParseProject([]byte(out))
+	if err != nil {
+		return
+	}
+	snap, err := a.board.Load(ctx)
+	if err != nil {
+		return
+	}
+	var said []string
+	say := func(c inventory.Conflict) {
+		if r := c.Reason(); !slices.Contains(said, r) {
+			said = append(said, r)
+			fmt.Fprintln(os.Stderr, "merry:", r)
+		}
+	}
+	for _, c := range inventory.NameConflicts(snap, name, declared) {
+		say(c)
+	}
+	for _, q := range snap.Projects {
+		if q.Name == name {
+			for _, c := range q.Conflicts() {
+				say(c)
+			}
 		}
 	}
 }
