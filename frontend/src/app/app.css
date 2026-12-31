@@ -1002,7 +1002,7 @@ circle.net {
 .list th,
 .list td {
   text-align: left;
-  padding: 7px 12px;
+  padding: 7px 9px;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -1032,7 +1032,7 @@ circle.net {
   flex-wrap: nowrap;
 }
 .list .actions button {
-  padding: 2px 10px;
+  padding: 2px 8px;
 }
 .list .long {
   overflow-wrap: anywhere;
