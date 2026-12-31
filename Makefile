@@ -5,6 +5,9 @@
 APP := merry-desktop
 VERSION := $(shell cat VERSION)
 VERSION_FLAG := -X github.com/tricknotes/merry-desktop/internal/appinfo.Version=$(VERSION)
+# Puts the commit into the build where git works. In the builder it does not for
+# a git worktree, whose repository is outside the mounted folder.
+VCS_FLAG := -buildvcs=$(if $(shell git status --porcelain -uno >/dev/null 2>&1 && echo ok),true,false)
 WINDOWS_ENV := GOOS=windows GOARCH=amd64
 WINDOWS_LDFLAGS := -w -s -H windowsgui $(VERSION_FLAG)
 GO_DIRS := cmd internal frontend
@@ -42,7 +45,7 @@ lint:
 
 # The merry command: the main window in a browser, status and clean.
 merry: frontend agent
-	go build -trimpath -ldflags="$(VERSION_FLAG)" -o bin/merry ./cmd/merry
+	go build $(VCS_FLAG) -trimpath -ldflags="$(VERSION_FLAG)" -o bin/merry ./cmd/merry
 
 # The icon, the version and the manifest of the exe. go build picks the .syso up.
 winres:
@@ -50,9 +53,9 @@ winres:
 		--product-version $(VERSION) --file-version $(firstword $(subst -, ,$(VERSION))) --out cmd/$(APP)/rsrc
 
 build: frontend agent dev merry winres
-	$(WINDOWS_ENV) go build -tags production -trimpath -ldflags="$(WINDOWS_LDFLAGS)" \
+	$(WINDOWS_ENV) go build $(VCS_FLAG) -tags production -trimpath -ldflags="$(WINDOWS_LDFLAGS)" \
 		-o bin/$(APP).exe ./cmd/$(APP)
-	$(WINDOWS_ENV) CGO_ENABLED=0 go build -trimpath -ldflags="-w -s $(VERSION_FLAG)" -o bin/merry.exe ./cmd/merry
+	$(WINDOWS_ENV) CGO_ENABLED=0 go build $(VCS_FLAG) -trimpath -ldflags="-w -s $(VERSION_FLAG)" -o bin/merry.exe ./cmd/merry
 
 # The development CLI runs inside WSL (Linux) and drives the VM through wsl.exe.
 dev: agent frontend
