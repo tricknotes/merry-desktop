@@ -33,10 +33,10 @@ func NewEnvs(o Options) *Envs {
 // engine e.
 func (h *Envs) Project(p inventory.Project, e endpoint.Endpoint) (envs.Place, error) {
 	if p.Folder.State != folders.Exists || len(p.ConfigFiles) == 0 || slices.Contains(p.ConfigFiles, "-") {
-		return envs.Place{}, errors.New("Compose ファイルのあるフォルダが分からないので、環境変数を調べられません")
+		return envs.Place{}, errors.New("Compose ファイルのあるフォルダが分からないので、docker compose を実行できません")
 	}
 	if e.Remote() {
-		return envs.Place{}, errors.New("ほかのマシンのエンジンでは、環境変数の設定を使えません")
+		return envs.Place{}, errors.New("ほかのマシンのエンジンのプロジェクトでは、docker compose を実行できません")
 	}
 	place := envs.Place{Key: p.Folder.Shared(p.Dir), Dir: p.Dir, Name: p.Name, Files: p.ConfigFiles, Shell: localShell}
 	if distro := p.Folder.Distro; distro != "" {

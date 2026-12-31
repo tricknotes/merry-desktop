@@ -225,6 +225,7 @@ export const api = {
     call<{ ok: boolean; unknown: boolean; message: string }>("SetEnvSource", project, name, source),
   setEnvWith: (project: string, command: string) => call<void>("SetEnvWith", project, command),
   upProject: (project: string) => call<void>("UpProject", project),
+  rebuildService: (project: string, service: string, freshVolumes: boolean) => call<void>("RebuildService", project, service, freshVolumes),
   linkProjects: (from: string, to: string) => call<void>("LinkProjects", from, to),
   unlinkProjects: (from: string, to: string) => call<void>("UnlinkProjects", from, to),
   startWithNeeds: (project: string) => call<void>("StartWithNeeds", project),

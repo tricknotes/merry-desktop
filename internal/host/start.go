@@ -25,6 +25,55 @@ const readyLimit = 5 * time.Minute
 // services that have a container, or for all if none has. External networks
 // that are missing are created: docker compose does not.
 func (s Starter) Up(ctx context.Context, p inventory.Project) error {
+	args := []string{"up", "-d"}
+	for _, svc := range p.Services {
+		if !svc.Absent {
+			args = append(args, svc.Name)
+		}
+	}
+	return s.compose(ctx, p, args)
+}
+
+// RebuildArgs are the options of docker compose that build services again and
+// replace only their containers (F-42). The rest of the project keeps running.
+// freshVolumes also drops what is in their anonymous volumes. scale has the
+// number of containers of those that have more than one: compose would go back
+// to what the file says.
+func RebuildArgs(services []string, scale map[string]int, freshVolumes bool) []string {
+	args := []string{"up", "-d", "--build", "--force-recreate", "--no-deps"}
+	if freshVolumes {
+		args = append(args, "--renew-anon-volumes")
+	}
+	for _, name := range services {
+		if scale[name] > 1 {
+			args = append(args, "--scale", fmt.Sprintf("%s=%d", name, scale[name]))
+		}
+	}
+	return append(args, services...)
+}
+
+// Scale counts the containers of each service that docker compose up made.
+func Scale(p inventory.Project) map[string]int {
+	scale := map[string]int{}
+	for _, c := range p.Containers() {
+		if !c.OneOff {
+			scale[c.Service]++
+		}
+	}
+	return scale
+}
+
+// Rebuild builds one service again and replaces its containers. If the build
+// fails, the old ones keep running.
+func (s Starter) Rebuild(ctx context.Context, p inventory.Project, service string, freshVolumes bool) error {
+	if !slices.ContainsFunc(p.Services, func(x inventory.Service) bool { return x.Name == service }) {
+		return fmt.Errorf("%s に %s というサービスはありません", p.Name, service)
+	}
+	return s.compose(ctx, p, RebuildArgs([]string{service}, Scale(p), freshVolumes))
+}
+
+// compose runs docker compose with the variables of the project.
+func (s Starter) compose(ctx context.Context, p inventory.Project, args []string) error {
 	place, err := s.Envs.Project(p, s.Board.Engine(ctx).Endpoint)
 	if err != nil {
 		return err
@@ -37,14 +86,8 @@ func (s Starter) Up(ctx context.Context, p inventory.Project) error {
 	if err != nil {
 		return err
 	}
-	args := []string{"up", "-d"}
-	for _, svc := range p.Services {
-		if !svc.Absent {
-			args = append(args, svc.Name)
-		}
-	}
 	created := map[string]bool{}
-	recreate := false
+	recreate := slices.Contains(args, "--force-recreate")
 	for {
 		err = envs.Run(ctx, place, c, view, place.Compose(args...)...)
 		if err != nil && !recreate && networkGone.MatchString(err.Error()) {

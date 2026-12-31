@@ -33,6 +33,7 @@ tar xzf merry-*-linux-amd64.tar.gz merry && sudo install merry /usr/local/bin/
 
 merry ui                          # 画面をブラウザで開く
 merry up                          # 環境変数を確かめて docker compose up する
+merry rebuild api                 # api だけをビルドし直し、コンテナを入れ替える
 merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
 merry why                         # 動かないサービスの理由、ログ、足りない環境変数
 merry link portal idp             # portal は idp を使う、と覚える(merry up で先に起動する)

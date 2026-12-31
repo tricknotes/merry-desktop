@@ -27,6 +27,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   ui       画面をブラウザで開く
   status   プロジェクトの状態を表示する
   up       足りない環境変数を確かめ、値を渡して docker compose up する
+  rebuild  サービスのイメージをビルドし直し、そのコンテナだけを入れ替える
   wait     準備が終わるまで待つ。失敗が確かになったら、理由を表示して終わる
   why      動かないサービスの理由を、ログや足りない環境変数とともに表示する
   env      環境変数の一覧と、値の取り出し方の設定
@@ -38,6 +39,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry status shop                 shop のサービスをすべて表示する
   merry up                          このフォルダの Compose プロジェクトを起動する
   merry up && merry wait            起動し、準備が終わるまで待つ
+  merry rebuild api                 api だけをビルドし直して入れ替える
   merry env set DB_PASSWORD 'pass show shop/db'
                                     値を出すコマンドを決める(値は保存しない)
   merry link portal idp             portal の merry up で、先に idp を起動する
@@ -106,6 +108,8 @@ func run(args []string) error {
 		return a.status(ctx, args)
 	case "up":
 		return a.up(ctx, args)
+	case "rebuild":
+		return a.rebuild(ctx, args)
 	case "wait":
 		return a.wait(ctx, args)
 	case "why":
