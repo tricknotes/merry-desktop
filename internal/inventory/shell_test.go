@@ -23,12 +23,14 @@ func TestEngineShell(t *testing.T) {
 		}
 		return s
 	}
+	var got string // what is not looked at yet
 	until := func(s *Shell, want string) {
 		t.Helper()
-		var got string
 		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
-			o := s.Read(time.Second)
-			if got += string(o.Data); strings.Contains(got, want) {
+			o := s.Read(100 * time.Millisecond)
+			got += string(o.Data)
+			if _, rest, ok := strings.Cut(got, want); ok {
+				got = rest
 				return
 			}
 			if o.Ended {
@@ -60,7 +62,7 @@ func TestEngineShell(t *testing.T) {
 	}
 
 	// Closing the window ends the shell and what runs in it.
-	s = open("nobody")
+	s, got = open("nobody"), ""
 	_ = s.Write([]byte("id -un; sleep 456\n"))
 	until(s, "nobody")
 	time.Sleep(300 * time.Millisecond)
