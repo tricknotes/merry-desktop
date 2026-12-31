@@ -69,11 +69,12 @@ func (s Starter) Rebuild(ctx context.Context, p inventory.Project, service strin
 	if !slices.ContainsFunc(p.Services, func(x inventory.Service) bool { return x.Name == service }) {
 		return fmt.Errorf("%s に %s というサービスはありません", p.Name, service)
 	}
-	return s.compose(ctx, p, RebuildArgs([]string{service}, Scale(p), freshVolumes))
+	return s.compose(ctx, p, RebuildArgs([]string{service}, Scale(p), freshVolumes), service)
 }
 
 // compose runs docker compose with the variables of the project.
-func (s Starter) compose(ctx context.Context, p inventory.Project, args []string) error {
+// services are those that args start, none for all that have a container.
+func (s Starter) compose(ctx context.Context, p inventory.Project, args []string, services ...string) error {
 	place, err := s.Envs.Project(p, s.Board.Engine(ctx).Endpoint)
 	if err != nil {
 		return err
@@ -82,7 +83,7 @@ func (s Starter) compose(ctx context.Context, p inventory.Project, args []string
 	if err != nil {
 		return err
 	}
-	view, err := envs.Read(ctx, place, c)
+	view, err := ReadFor(ctx, place, c, p, services...)
 	if err != nil {
 		return err
 	}

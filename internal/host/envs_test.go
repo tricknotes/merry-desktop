@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +12,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
@@ -404,4 +407,53 @@ networks: {shared: {name: `+network+`, external: true}}
 		t.Fatal(err)
 	}
 	running("network replaced")
+}
+
+// The containers may have been started by a tool that knew the values.
+func TestReadForComparesWithTheContainers(t *testing.T) {
+	raw := func(service, env string) (dockerapi.Container, dockerapi.ContainerDetail) {
+		c := dockerapi.Container{ID: service, Names: []string{"/" + service}, State: "running", Status: "Up 1 day",
+			Labels: map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.service": service}}
+		var d dockerapi.ContainerDetail
+		if err := json.Unmarshal([]byte(`{"Config":{"Env":[`+env+`]}}`), &d); err != nil {
+			t.Fatal(err)
+		}
+		return c, d
+	}
+	r := inventory.Raw{Details: map[string]dockerapi.ContainerDetail{}}
+	for service, env := range map[string]string{"api": `"GIVEN=x=y","BLANK=","HALF=x"`, "web": `"PATH=/bin"`} {
+		c, d := raw(service, env)
+		r.Containers, r.Details[c.ID] = append(r.Containers, c), d
+	}
+	p := inventory.Build(r, nil, time.Now()).Projects[0]
+	p.Services = append(p.Services, inventory.Service{Name: "tool", Absent: true}, inventory.Service{Name: "worker", Absent: true, DependsOn: []inventory.Dependency{{Service: "queue"}}},
+		inventory.Service{Name: "queue", Absent: true})
+
+	config := `{"services":{
+"api":{"build":{"args":{"ARG":"${ARG}"}},"environment":{"GIVEN":null,"BLANK":"${BLANK}","HALF":"${HALF}"}},
+"web":{"environment":{"HALF":"${HALF}"}},
+"tool":{"environment":{"TOOL":"${TOOL}","STRICT":"${STRICT:?}"}},
+"queue":{"environment":{"QUEUE":"${QUEUE}"}}}}`
+	place := envs.Place{Shell: func(context.Context, string) (string, error) {
+		return "\n@@merry variables\n{\"STRICT\":{\"Required\":true}}\n@@merry model\n" + config + "\n", nil
+	}}
+	check := func(services []string, want map[string]string) {
+		t.Helper()
+		v, err := ReadFor(context.Background(), place, envs.Config{}, p, services...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for _, x := range v.Variables {
+			got[x.Name] = string(x.State)
+			if x.Later {
+				got[x.Name] = "later"
+			}
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%v:\n got %v\nwant %v", services, got, want)
+		}
+	}
+	check(nil, map[string]string{"GIVEN": "later", "ARG": "later", "BLANK": "missing", "HALF": "missing", "TOOL": "unused", "STRICT": "missing", "QUEUE": "unused"})
+	check([]string{"worker"}, map[string]string{"GIVEN": "unused", "ARG": "unused", "BLANK": "unused", "HALF": "unused", "TOOL": "unused", "STRICT": "missing", "QUEUE": "missing"})
 }

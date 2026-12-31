@@ -207,12 +207,12 @@ export interface LogLine {
   text: string;
 }
 
-export type EnvState = "set" | "default" | "command" | "with" | "optional" | "missing";
+export type EnvState = "set" | "default" | "command" | "with" | "optional" | "missing" | "unused";
 /** The variables of a project (internal/envs). Never holds a value. */
 export interface EnvView {
   with: string;
   withSuggestions: string[];
-  variables: { name: string; state: EnvState; services: string[]; required: boolean; command: string; suggestions: string[] }[];
+  variables: { name: string; state: EnvState; services: string[]; required: boolean; buildOnly: boolean; later: boolean; command: string; suggestions: string[] }[];
   commands: string[];
 }
 

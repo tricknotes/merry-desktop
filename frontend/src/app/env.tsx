@@ -10,6 +10,7 @@ const LABEL: Record<EnvState, string> = {
   with: "まとめて渡すコマンドから受け取ります",
   optional: "なくてもよい",
   missing: "値がありません",
+  unused: "作っていないサービスだけが使います",
 };
 
 export interface EnvData {
@@ -164,7 +165,15 @@ function Row({ project, v, reload }: { project: string; v: EnvView["variables"][
         <br />
         <small>{v.services.join("、")}</small>
       </td>
-      <td class={v.state === "missing" ? "bad" : undefined}>{LABEL[v.state]}</td>
+      <td class={v.state === "missing" && !v.later ? "bad" : undefined}>
+        {LABEL[v.state]}
+        {v.later && (
+          <>
+            <br />
+            <small>{v.buildOnly ? "ビルドにだけ使います。いまのコンテナには影響しません" : "いまのコンテナには渡っています。作り直すときに要ります"}</small>
+          </>
+        )}
+      </td>
       <td>
         <form
           onSubmit={(e) => {

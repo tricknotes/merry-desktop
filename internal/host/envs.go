@@ -102,6 +102,63 @@ func findCompose(dir string) (string, error) {
 	}
 }
 
+// ReadFor finds the variables like envs.Read and compares them with the
+// containers of the project: they may have been started by something that knew
+// the values, such as a Makefile or another tool. services are those to be
+// started; none means all that have a container.
+func ReadFor(ctx context.Context, place envs.Place, c envs.Config, p inventory.Project, services ...string) (envs.View, error) {
+	v, err := envs.Read(ctx, place, c)
+	if err != nil {
+		return v, err
+	}
+	compare(&v, p, services)
+	return v, nil
+}
+
+func compare(v *envs.View, p inventory.Project, services []string) {
+	made := map[string]inventory.Service{}
+	needs := map[string][]string{}
+	all := len(services) == 0
+	for _, s := range p.Services {
+		if !s.Absent {
+			made[s.Name] = s
+			if all {
+				services = append(services, s.Name)
+			}
+		}
+		for _, d := range s.DependsOn {
+			needs[s.Name] = append(needs[s.Name], d.Service)
+		}
+	}
+	if len(services) == 0 {
+		return // everything is to be started
+	}
+	used := map[string]bool{}
+	for queue := services; len(queue) > 0; queue = queue[1:] {
+		if name := queue[0]; !used[name] {
+			used[name] = true
+			queue = append(queue, needs[name]...)
+		}
+	}
+	for i := range v.Variables {
+		x := &v.Variables[i]
+		if x.State != envs.Missing || len(x.Services) == 0 {
+			continue
+		}
+		by := slices.DeleteFunc(slices.Clone(x.Services), func(s string) bool { return !used[s] })
+		if len(by) == 0 {
+			if !x.Required { // docker compose asks for it all the same
+				x.State = envs.Unused
+			}
+			continue
+		}
+		x.Later = !slices.ContainsFunc(by, func(name string) bool {
+			s, ok := made[name]
+			return !ok || !x.BuildOnly && slices.ContainsFunc(s.Containers, func(c inventory.Container) bool { return !c.HasEnv(x.Name) })
+		})
+	}
+}
+
 // ShellEnv is the environment for the user's commands. An app started from the
 // Finder has a PATH without the folders of Homebrew and others.
 func ShellEnv() []string {

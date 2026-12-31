@@ -67,7 +67,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const service = project.services.find((s) => `s:${s.name}` === selected);
   // The history has the rest of it (F-46).
   const buildFailure = rebuilt ? /^.*failed to solve.*$/m.exec(error) : null;
-  const missing = env.view?.variables.filter((v) => v.state === "missing").map((v) => v.name) ?? [];
+  const missing = env.view?.variables.filter((v) => v.state === "missing" && !v.later).map((v) => v.name) ?? [];
   const current = (TABS.find(([t]) => t === tab)?.[0] ?? "graph") as Tab;
 
   return (

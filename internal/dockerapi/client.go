@@ -298,7 +298,26 @@ type ContainerDetail struct {
 	}
 	Config struct {
 		Tty bool
+		Env EnvNames
 	}
+}
+
+// EnvNames are the names of the environment variables that have a value. The
+// values are dropped at once: they may be secrets.
+type EnvNames []string
+
+func (n *EnvNames) UnmarshalJSON(data []byte) error {
+	var list []string
+	if err := json.Unmarshal(data, &list); err != nil {
+		return err
+	}
+	*n = nil
+	for _, e := range list {
+		if name, value, _ := strings.Cut(e, "="); value != "" {
+			*n = append(*n, name)
+		}
+	}
+	return nil
 }
 
 type Health struct {

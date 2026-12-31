@@ -4,6 +4,7 @@
 package inventory
 
 import (
+	"slices"
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/folders"
@@ -140,7 +141,11 @@ type Container struct {
 	Tty      bool      `json:"tty"`
 
 	conflict *Conflict
+	env      []string
 }
+
+// HasEnv reports whether the container was made with a value for a variable.
+func (c Container) HasEnv(name string) bool { return slices.Contains(c.env, name) }
 
 // Active reports whether the container has a running process.
 func (c Container) Active() bool {

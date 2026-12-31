@@ -250,7 +250,7 @@ func container(rc dockerapi.Container, d dockerapi.ContainerDetail, inspected bo
 		ID: rc.ID, Name: rc.Name(), Project: rc.Labels[labelProject], Service: rc.Labels[labelService],
 		Image: rc.Image, ImageID: rc.ImageID, State: rc.State, Status: rc.Status,
 		OneOff: strings.EqualFold(rc.Labels[labelOneOff], "true"), Created: time.Unix(rc.Created, 0),
-		Restarts: d.RestartCount, Ports: ports(rc.Ports), Mounts: []Mount{}, Networks: []string{}, Tty: d.Config.Tty,
+		Restarts: d.RestartCount, Ports: ports(rc.Ports), Mounts: []Mount{}, Networks: []string{}, Tty: d.Config.Tty, env: d.Config.Env,
 	}
 	for _, m := range rc.Mounts {
 		c.Mounts = append(c.Mounts, Mount{Type: m.Type, Name: m.Name, Source: m.Source, Target: m.Destination, ReadOnly: !m.RW})
