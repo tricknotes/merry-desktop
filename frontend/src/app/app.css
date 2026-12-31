@@ -969,6 +969,20 @@ circle.net {
   display: grid;
   gap: 8px;
 }
+.drawer.shell {
+  z-index: 1;
+}
+.page > .drawer {
+  margin: 0 -24px -28px;
+}
+.shell-box {
+  height: 300px;
+  min-width: 0;
+  padding: 8px 4px 8px 10px;
+  border-radius: 8px;
+  background: #14171d;
+  overflow: hidden;
+}
 .drawer .log-lines {
   height: 260px;
 }

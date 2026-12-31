@@ -26,6 +26,6 @@ GOOS=$os GOARCH=$arch go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}
 done
 # The npm package has no license file; it is part of the Wails repository.
 add "@wailsio/runtime" "$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)"
-for name in preact @dagrejs/dagre @dagrejs/graphlib; do
+for name in preact @dagrejs/dagre @dagrejs/graphlib @xterm/xterm @xterm/addon-fit; do
   add "$name" "frontend/node_modules/$name"
 done

@@ -36,6 +36,7 @@ merry up                          # 環境変数を確かめて docker compose u
 merry rebuild api                 # api だけをビルドし直し、コンテナを入れ替える
 merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
 merry why                         # 動かないサービスの理由、ログ、足りない環境変数
+merry shell api                   # api のコンテナでシェルを開く
 merry link portal idp             # portal は idp を使う、と覚える(merry up で先に起動する)
 merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)

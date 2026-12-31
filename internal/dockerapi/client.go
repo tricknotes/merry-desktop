@@ -123,12 +123,16 @@ func olderVersion(a, b string) bool {
 }
 
 func (c *Client) send(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+	return c.sendWith(ctx, method, path, body, http.Header{"Content-Type": {"application/json"}})
+}
+
+func (c *Client) sendWith(ctx context.Context, method, path string, body io.Reader, header http.Header) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, body)
 	if err != nil {
 		return nil, err
 	}
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header = header
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -186,6 +190,32 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values) 
 	defer resp.Body.Close()
 	_, err = io.Copy(io.Discard, resp.Body)
 	return err
+}
+
+// post sends in as JSON and reads the answer into out, if it is not nil.
+func (c *Client) post(ctx context.Context, path string, query url.Values, in, out any) error {
+	version, err := c.negotiate(ctx)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	path = "/v" + version + path
+	if len(query) > 0 {
+		path += "?" + query.Encode()
+	}
+	resp, err := c.send(ctx, http.MethodPost, path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if out == nil {
+		_, err = io.Copy(io.Discard, resp.Body)
+		return err
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
 }
 
 // Info is the part of GET /info the app uses.
@@ -347,19 +377,7 @@ func (c *Client) Networks(ctx context.Context) ([]Network, error) {
 
 // CreateNetwork creates a network with the usual driver of the engine.
 func (c *Client) CreateNetwork(ctx context.Context, name string) error {
-	version, err := c.negotiate(ctx)
-	if err != nil {
-		return err
-	}
-	body, err := json.Marshal(map[string]any{"Name": name, "CheckDuplicate": true})
-	if err != nil {
-		return err
-	}
-	resp, err := c.send(ctx, http.MethodPost, "/v"+version+"/networks/create", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	return resp.Body.Close()
+	return c.post(ctx, "/networks/create", nil, map[string]any{"Name": name, "CheckDuplicate": true}, nil)
 }
 
 func (c *Client) RemoveNetwork(ctx context.Context, id string) error {

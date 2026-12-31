@@ -36,6 +36,7 @@ func (a *app) ui(ctx context.Context, args []string) error {
 	service := appservice.New(nil, a.store, nil)
 	service.Board = a.board
 	service.Envs = a.envs
+	defer service.CloseShells()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		return err

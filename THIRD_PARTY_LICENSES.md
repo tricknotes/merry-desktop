@@ -15,6 +15,7 @@
 | github.com/Microsoft/go-winio | v0.6.4 | MIT(名前付きパイプ、F-04) |
 | git.sr.ht/~jackmordaunt/go-toast/v2 | v2.0.3 | MIT または Unlicense(Wails の Windows 通知が使う) |
 | golang.org/x/sys | v0.49.0 | BSD-3-Clause |
+| golang.org/x/term | v0.46.0 | BSD-3-Clause(`merry` コマンドだけ、F-43) |
 | Go 標準ライブラリ | 1.27.4 | BSD-3-Clause |
 
 macOS 版(`CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go list -deps ./cmd/merry-desktop` で集計、2026-12-30)に入るのは、
@@ -61,6 +62,7 @@ Go 標準ライブラリ(BSD-3-Clause)と、このリポジトリのコードだ
 | `@wailsio/runtime` | 3.1.0 | MIT |
 | preact | 11.3.0 | MIT(メイン画面) |
 | `@dagrejs/dagre`、`@dagrejs/graphlib` | 3.1.5、4.1.0 | MIT(プロジェクトの図の配置) |
+| `@xterm/xterm`、`@xterm/addon-fit` | 6.0.0、0.11.0 | MIT(コンテナのシェル、F-43) |
 
 ## フェーズ0 UIスパイク(`spikes/wails`)
 

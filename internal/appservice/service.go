@@ -37,6 +37,8 @@ type Service struct {
 	Emit func(name string, data any)
 	// BackupDir is the host folder for volume backups (I-03).
 	BackupDir string
+
+	shells shells
 }
 
 // New returns a Service and forwards status changes to emit as EventChanged.
