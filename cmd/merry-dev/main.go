@@ -38,7 +38,7 @@ commands:
   status       show the VM status and resources
   resources    show or change CPUs, memory (.wslconfig) and the disk limit
   diagnostics  write the diagnostic report (zip)
-  ui           open the settings and setup windows in the Windows browser
+  ui           open the windows of the app in the Windows browser (merry ui, plus the VM)
   unregister   delete the VM and everything in it (needs -yes)
 
 The default VM name is merry-dev-engine, separate from the app's VM.
@@ -101,7 +101,7 @@ func main() {
 	case "unregister":
 		err = unregister(ctx, backend, args)
 	case "ui":
-		err = ui(ctx, c, args)
+		err = ui(ctx, c, *name, args)
 	default:
 		global.Usage()
 		os.Exit(2)

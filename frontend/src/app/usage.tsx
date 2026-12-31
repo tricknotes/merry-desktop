@@ -62,7 +62,7 @@ export function lastOf(c: Container): Sample | undefined {
 export function Sparkline({ samples, of }: { samples: Sample[]; of: "cpu" | "memory" }) {
   const W = 90;
   const H = 22;
-  if (samples.length < 2) return <svg width={W} height={H} aria-hidden="true" />;
+  if (samples.length < 2) return <svg class="sparkline" width={W} height={H} aria-hidden="true" />;
   const end = samples.at(-1)!.time;
   const span = Math.max(end - samples[0].time, 60_000);
   const top = Math.max(...samples.map((s) => s[of]), of === "cpu" ? 5 : MB);

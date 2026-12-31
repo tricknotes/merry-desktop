@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,12 +16,13 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/host"
 )
 
-const buildsUsage = `使い方: merry builds [オプション] [番号]
+const buildsUsage = `使い方: merry builds [オプション] [番号か ID]
 
 このフォルダのプロジェクトのビルドを、新しい順に表示します。
-番号を付けると、そのビルドの失敗した行、時間のかかった段階、出力を表示します。
+一覧の番号か ID を付けると、そのビルドの失敗した行、時間のかかった段階、出力を表示します。
 
   merry builds            一覧
+  merry builds 1          いちばん新しいビルド
   merry builds -failed    最後に失敗したビルドの、失敗した行と出力
 
 `
@@ -61,9 +63,7 @@ func (a *app) builds(ctx context.Context, args []string) error {
 		printBuilds(a.out, project, list)
 		return nil
 	}
-	i := slices.IndexFunc(list, func(b builds.Build) bool {
-		return ref != "" && strings.HasPrefix(b.Ref, ref) || ref == "" && b.Status == builds.Failed
-	})
+	i := findBuild(list, ref)
 	if i < 0 && ref == "" {
 		fmt.Fprintf(a.out, "%s の失敗したビルドは、履歴にありません。\n", project)
 		return nil
@@ -83,6 +83,17 @@ func (a *app) builds(ctx context.Context, args []string) error {
 	}
 	printBuild(a.out, list[i], steps)
 	return nil
+}
+
+// findBuild takes the number in the list or the start of the ID. Without
+// either, it finds the last build that failed.
+func findBuild(list []builds.Build, ref string) int {
+	if n, err := strconv.Atoi(ref); err == nil && n >= 1 && n <= len(list) {
+		return n - 1
+	}
+	return slices.IndexFunc(list, func(b builds.Build) bool {
+		return ref != "" && strings.HasPrefix(b.Ref, ref) || ref == "" && b.Status == builds.Failed
+	})
 }
 
 // whose finds the project. After a first build that failed, it has no
@@ -128,11 +139,11 @@ func printBuilds(out io.Writer, project string, list []builds.Build) {
 		fmt.Fprintf(out, "%s のビルドは、履歴にありません。\n", project)
 		return
 	}
-	for _, b := range list {
-		fmt.Fprintf(out, "%s  %s  %s  %s(%d 段階のうち %d はキャッシュ)  %s\n",
-			buildMarks[b.Status], buildName(b), b.Started.Local().Format(time.DateTime), seconds(b.Seconds), b.Steps, b.Cached, b.Ref)
+	for i, b := range list {
+		fmt.Fprintf(out, "%2d  %s  %s  %s  %s(%d 段階のうち %d はキャッシュ)  %s\n",
+			i+1, buildMarks[b.Status], buildName(b), b.Started.Local().Format(time.DateTime), seconds(b.Seconds), b.Steps, b.Cached, b.Ref)
 		if f := b.Failure; f != nil && f.Line > 0 {
-			fmt.Fprintf(out, "    %s:%d %s\n", f.File, f.Line, f.Step)
+			fmt.Fprintf(out, "        %s:%d %s\n", f.File, f.Line, f.Step)
 		}
 	}
 }

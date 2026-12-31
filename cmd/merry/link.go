@@ -76,21 +76,23 @@ type declared struct {
 	services []inventory.Declared
 }
 
+// output runs a command in the folder of the project.
+func output(ctx context.Context, p envs.Place, cmd []string) (string, error) {
+	words := make([]string, len(cmd))
+	for i, w := range cmd {
+		words[i] = shellWord(w)
+	}
+	return p.Shell(ctx, "cd "+shellWord(p.Dir)+" && exec "+strings.Join(words, " ")+" </dev/null")
+}
+
 // identify asks docker compose for the name of the project. ok is false if
 // that fails, or if the board looks at another engine than docker does here.
 func (a *app) identify(ctx context.Context, p envs.Place) (d declared, ok bool) {
-	run := func(cmd []string) (string, error) {
-		words := make([]string, len(cmd))
-		for i, w := range cmd {
-			words[i] = shellWord(w)
-		}
-		return p.Shell(ctx, "cd "+shellWord(p.Dir)+" && exec "+strings.Join(words, " ")+" </dev/null")
-	}
-	id, err := run([]string{"docker", "info", "--format", "{{.ID}}"})
+	id, err := output(ctx, p, []string{"docker", "info", "--format", "{{.ID}}"})
 	if err != nil || strings.TrimSpace(id) != a.board.Engine(ctx).ID {
 		return d, false
 	}
-	out, err := run(p.Compose("config", "--no-interpolate", "--format", "json"))
+	out, err := output(ctx, p, p.Compose("config", "--no-interpolate", "--format", "json"))
 	if err != nil {
 		return d, false
 	}
@@ -114,15 +116,16 @@ func (a *app) startNeeds(ctx context.Context, p envs.Place) error {
 }
 
 // explainUp says, after docker compose failed, who has the ports and names it
-// needs (F-40). The error itself went to the terminal.
-func (a *app) explainUp(ctx context.Context, p envs.Place) {
+// needs (F-40). The error itself went to the terminal. It reports whether it
+// found a reason.
+func (a *app) explainUp(ctx context.Context, p envs.Place) bool {
 	d, ok := a.identify(ctx, p)
 	if !ok {
-		return
+		return false
 	}
 	snap, err := a.board.Load(ctx)
 	if err != nil {
-		return
+		return false
 	}
 	found := inventory.NameConflicts(snap, d.name, d.services)
 	for _, q := range snap.Projects {
@@ -140,4 +143,5 @@ func (a *app) explainUp(ctx context.Context, p envs.Place) {
 			fmt.Fprintln(os.Stderr, "  "+r)
 		}
 	}
+	return len(said) > 0
 }

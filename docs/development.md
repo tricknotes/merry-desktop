@@ -119,7 +119,7 @@ docker --context merry-dev-engine ps   # start の間、このディストリの
 ./bin/merry-dev resources [-cpus N] [-memory MiB] [-disk GiB] [-restart]
 ./bin/merry-dev diagnostics [-o report.zip]
 ./bin/merry-dev stop
-./bin/merry-dev ui            # 設定画面とセットアップ画面を Windows のブラウザで開く
+./bin/merry-dev ui            # 画面(merry ui と同じものと、VM の設定)を Windows のブラウザで開く
 ./bin/merry-dev unregister -yes   # VM を中身ごと消す
 ```
 
@@ -133,6 +133,7 @@ docker --context merry-dev-engine ps   # start の間、このディストリの
 
 `merry-dev ui` は、アプリと同じ画面(`frontend/`)を `127.0.0.1:18765` で配信し、Windows のブラウザで開く
 (WSL が localhost を Windows に転送する)。画面の操作は、本物のコアと VM に届く。
+プロジェクトの画面は `merry ui` と同じもので、`merry-dev ui` では専用 VM の設定も開ける。ふだん使うのは `merry ui`。
 
 - 画面からの呼び出しは `frontend/src/native.ts` に集めてある。アプリでは Wails の呼び出し、
   `merry-dev ui` では HTTP(`internal/devui`)を使う。Go 側はどちらも `internal/appservice.Service`。
