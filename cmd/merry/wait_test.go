@@ -42,3 +42,11 @@ func TestPrintReport(t *testing.T) {
 		t.Errorf("a ready service is shown:\n%s", out.String())
 	}
 }
+
+func TestPrintReportOfUnmetNeed(t *testing.T) {
+	var out bytes.Buffer
+	printReport(&out, report{Project: "portal", Result: inventory.Ready, Needs: []inventory.Need{{Project: "idp", Progress: inventory.Broken, Reason: "止まっています"}}})
+	if got := out.String(); strings.Contains(got, "✓") || !strings.Contains(got, "依存先の準備ができていません") || !strings.Contains(got, "依存先の idp: 止まっています") {
+		t.Errorf("the headline hides the need:\n%s", got)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
@@ -32,7 +33,18 @@ func (a *app) link(ctx context.Context, args []string) error {
 	}
 	switch {
 	case fs.NArg() == 2 && *remove:
-		return a.board.Unlink(ctx, fs.Arg(0), fs.Arg(1))
+		links, err := a.board.ProjectLinks(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(links, inventory.Link{From: fs.Arg(0), To: fs.Arg(1)}) {
+			return fmt.Errorf("%s から %s へのつながりはありません(merry link で一覧を表示します)", fs.Arg(0), fs.Arg(1))
+		}
+		if err := a.board.Unlink(ctx, fs.Arg(0), fs.Arg(1)); err != nil {
+			return err
+		}
+		fmt.Fprintf(a.out, "%s から %s へのつながりを消しました。\n", fs.Arg(0), fs.Arg(1))
+		return nil
 	case fs.NArg() == 2:
 		if err := a.board.Link(ctx, fs.Arg(0), fs.Arg(1)); err != nil {
 			return err
@@ -121,8 +133,11 @@ func (a *app) explainUp(ctx context.Context, p envs.Place) {
 	said := map[string]bool{}
 	for _, c := range found {
 		if r := c.Reason(); !said[r] {
+			if len(said) == 0 { // stands out below the output of docker compose
+				fmt.Fprintln(os.Stderr, "\n✗ 起動できなかった理由:")
+			}
 			said[r] = true
-			fmt.Fprintln(os.Stderr, "merry:", r)
+			fmt.Fprintln(os.Stderr, "  "+r)
 		}
 	}
 }
