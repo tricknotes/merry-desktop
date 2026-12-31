@@ -65,7 +65,7 @@ func addAbsent(p *Project, declared []Declared, all []Container) {
 		s := Service{
 			Name: d.Name, Health: Stopped, Reason: "まだ作られていません", Image: d.Image, Absent: true,
 			Containers: []Container{}, DependsOn: []Dependency{}, Ports: []Port{}, Volumes: []Mount{},
-			Networks: []string{}, Affects: []string{}, BlockedBy: []string{},
+			Networks: []string{}, Affects: []string{}, BlockedBy: []string{}, ClosedPorts: []int{},
 		}
 		if s.Conflict = nameConflict(all, p.Name, d); s.Conflict != nil {
 			s.Reason = s.Conflict.Reason()

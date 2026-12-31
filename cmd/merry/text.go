@@ -13,6 +13,10 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
+// markUnchecked is for a container that runs, when nothing tells about the
+// program inside.
+const markUnchecked = "? 動作中(healthcheck なし)"
+
 var marks = map[inventory.Health]string{
 	inventory.OK: "✓ 正常", inventory.Starting: "… 準備中", inventory.Warning: "! 注意",
 	inventory.Failed: "✗ 異常", inventory.Done: "✓ 完了", inventory.Stopped: "- 停止",
@@ -72,7 +76,11 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			if !all && (s.Health == inventory.OK || s.Health == inventory.Done || p.Health == inventory.Stopped) {
 				continue
 			}
-			line := fmt.Sprintf("    %s  %s", marks[s.Health], s.Name)
+			mark := marks[s.Health]
+			if s.Unchecked && s.Health == inventory.OK {
+				mark = markUnchecked
+			}
+			line := fmt.Sprintf("    %s  %s", mark, s.Name)
 			if s.Reason != "" {
 				line += ": " + s.Reason
 			}

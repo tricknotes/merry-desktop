@@ -227,7 +227,7 @@ func (a *app) explain(ctx context.Context, r *report, p inventory.Project, check
 	for i := range r.Services {
 		f := &r.Services[i]
 		ids := f.Containers
-		if len(ids) == 0 && f.Progress != inventory.Ready { // it only looks fine now
+		if len(ids) == 0 && (f.Progress != inventory.Ready || f.Unchecked) { // it only looks fine now
 			for _, s := range p.Services {
 				if s.Name == f.Service {
 					for _, c := range s.Containers {
@@ -283,6 +283,8 @@ func printReport(out io.Writer, r report) {
 	switch {
 	case r.Result == inventory.Ready && len(unmet) > 0:
 		fmt.Fprintf(out, "! %s: このプロジェクトのサービスは準備ができていますが、依存先の準備ができていません。\n", r.Project)
+	case r.Result == inventory.Ready && slices.ContainsFunc(r.Services, func(f finding) bool { return f.Unchecked }):
+		fmt.Fprintf(out, "✓ %s: コンテナはすべて動いています。中のアプリを確かめられないサービスがあります。\n", r.Project)
 	case r.Result == inventory.Ready:
 		fmt.Fprintf(out, "✓ %s: すべてのサービスの準備ができています。\n", r.Project)
 	case r.Result == inventory.Waiting:
@@ -294,6 +296,10 @@ func printReport(out io.Writer, r report) {
 		fmt.Fprintf(out, "\n! %s\n", u)
 	}
 	for _, f := range r.Services {
+		if f.Progress == inventory.Ready && f.Unchecked {
+			fmt.Fprintf(out, "\n%s  %s: 待ち受けているポートもないので、中のアプリは確かめていません\n", markUnchecked, f.Service)
+			printLogs(out, f)
+		}
 		if f.Progress == inventory.Ready {
 			continue
 		}
@@ -311,12 +317,7 @@ func printReport(out io.Writer, r report) {
 		if f.Output != "" {
 			fmt.Fprintf(out, "    healthcheck の出力:\n%s", indent(f.Output))
 		}
-		if len(f.Logs) > 0 {
-			fmt.Fprintln(out, "    ログ:")
-			for _, l := range f.Logs {
-				fmt.Fprint(out, indent(l.Text))
-			}
-		}
+		printLogs(out, f)
 	}
 	if len(r.Absent) > 0 {
 		fmt.Fprintf(out, "\n未作成: %s\n", strings.Join(r.Absent, ", "))
@@ -334,6 +335,16 @@ func printReport(out io.Writer, r report) {
 	}
 	if r.EnvError != "" && r.Result != inventory.Ready {
 		fmt.Fprintf(out, "\n環境変数は調べられませんでした: %s\n", r.EnvError)
+	}
+}
+
+func printLogs(out io.Writer, f finding) {
+	if len(f.Logs) == 0 {
+		return
+	}
+	fmt.Fprintln(out, "    ログ:")
+	for _, l := range f.Logs {
+		fmt.Fprint(out, indent(l.Text))
 	}
 }
 

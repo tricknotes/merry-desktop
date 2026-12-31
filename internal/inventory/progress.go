@@ -25,6 +25,8 @@ type Check struct {
 	Output   string   `json:"output"` // of the last failed healthcheck
 	// Stopped tells a service that was stopped or ended from one that failed.
 	Stopped bool `json:"stopped"`
+	// Unchecked: ready, as far as the engine can tell (see Service).
+	Unchecked bool `json:"unchecked"`
 	// Affects are the services that depend on this one, directly or not.
 	Affects []string `json:"affects"`
 	// BlockedBy are the services it depends on that are in trouble themselves.
@@ -50,7 +52,7 @@ func Checks(p Project) []Check {
 	for _, level := range startOrder(p.Services) {
 		for _, s := range level {
 			neededBy := dependents(p, s.Name)
-			c := Check{Service: s.Name, Progress: Ready, Affects: nonNil(s.Affects), BlockedBy: []string{}, Containers: []string{}}
+			c := Check{Service: s.Name, Progress: Ready, Unchecked: s.Unchecked, Affects: nonNil(s.Affects), BlockedBy: []string{}, Containers: []string{}}
 			if s.Absent {
 				if len(neededBy) == 0 {
 					continue

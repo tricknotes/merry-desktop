@@ -17,6 +17,7 @@ const (
 	labelProject     = "com.docker.compose.project"
 	labelService     = "com.docker.compose.service"
 	labelDir         = "com.docker.compose.project.working_dir"
+	labelConfigHash  = "com.docker.compose.config-hash"
 	labelConfigFiles = "com.docker.compose.project.config_files"
 	labelDependsOn   = "com.docker.compose.depends_on"
 	labelOneOff      = "com.docker.compose.oneoff"
@@ -33,10 +34,12 @@ const staleAfter = 24 * time.Hour
 type Raw struct {
 	Containers []dockerapi.Container
 	// Details by container ID; a container removed meanwhile has none.
-	Details  map[string]dockerapi.ContainerDetail
-	Volumes  []dockerapi.Volume
-	Networks []dockerapi.Network
-	Images   []dockerapi.Image
+	Details map[string]dockerapi.ContainerDetail
+
+	listening map[string]verdict // by container ID, of those without a healthcheck
+	Volumes   []dockerapi.Volume
+	Networks  []dockerapi.Network
+	Images    []dockerapi.Image
 }
 
 // Build assembles the snapshot. known are the folders remembered for projects
@@ -75,6 +78,9 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 	for _, rc := range raw.Containers {
 		detail, inspected := raw.Details[rc.ID]
 		c := container(rc, detail, inspected)
+		if v, ok := raw.listening[rc.ID]; ok && c.Health == OK {
+			c.Health, c.Reason, c.Unchecked, c.closed = v.health, v.reason, v.unchecked, v.closed
+		}
 		projectOf[c.Name] = c.Project
 		if b, ok := bridge(c, owner); ok {
 			snap.Bridges = append(snap.Bridges, b)
@@ -368,7 +374,7 @@ func buildServices(byName map[string][]Container, depends map[string][]Dependenc
 	for _, n := range names {
 		s := Service{
 			Name: n, Containers: byName[n], DependsOn: []Dependency{}, Ports: []Port{}, Volumes: []Mount{},
-			Networks: []string{}, Affects: []string{}, BlockedBy: []string{}, HostNetwork: hostNetwork(n),
+			Networks: []string{}, Affects: []string{}, BlockedBy: []string{}, HostNetwork: hostNetwork(n), ClosedPorts: []int{},
 		}
 		sort.Slice(s.Containers, func(i, j int) bool { return s.Containers[i].Name < s.Containers[j].Name })
 		for _, d := range depends[n] {
@@ -379,6 +385,14 @@ func buildServices(byName map[string][]Container, depends map[string][]Dependenc
 		for _, c := range s.Containers {
 			if s.Conflict == nil && !c.OneOff && s.Health == Failed {
 				s.Conflict = c.conflict
+			}
+		}
+		for _, c := range s.Containers {
+			if !c.OneOff && s.Health == OK && c.Unchecked {
+				s.Unchecked = true
+			}
+			if s.Health == Warning && len(c.closed) > 0 {
+				s.ClosedPorts = c.closed
 			}
 		}
 		if jobs[n] && s.Health == OK {

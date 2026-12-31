@@ -235,7 +235,7 @@ function Conflicts({ project, busy, run }: { project: Project; busy: boolean; ru
 
 /** What is broken, why, and what it takes down with it. */
 function Problems({ project, onSelect }: { project: Project; onSelect: (service: string) => void }) {
-  const failed = project.services.filter((s) => s.health === "failed" && !s.conflict);
+  const failed = project.services.filter((s) => (s.health === "failed" || s.closedPorts.length > 0) && !s.conflict);
   if (failed.length === 0) return null;
   // A cause first: services that fail because of another one come after it.
   failed.sort((a, b) => a.blockedBy.length - b.blockedBy.length);
@@ -245,7 +245,7 @@ function Problems({ project, onSelect }: { project: Project; onSelect: (service:
         const output = s.containers.find((c) => c.output)?.output;
         return (
           <button type="button" onClick={() => onSelect(s.name)}>
-            <StateMark health="failed" />
+            <StateMark health={s.health} />
             <span>
               <b>{s.name}</b> {s.reason}
               {output && <code>{output.split("\n").at(-1)}</code>}
@@ -289,8 +289,15 @@ function ServicePanel(props: {
         </button>
       </header>
       <p>
-        <State health={s.health} /> {s.reason}
+        <State health={s.health} unchecked={s.unchecked} /> {s.reason}
       </p>
+      {s.closedPorts.length > 0 && (
+        <p>
+          <button type="button" class="link" disabled={busy} title="ポートを使わなくなったサービスのとき" onClick={() => void api.forgetPorts(props.project.name, s.name)}>
+            これでよい(ポートを待たない)
+          </button>
+        </p>
+      )}
       {output && <pre>{output}</pre>}
       {s.blockedBy.length > 0 && (
         <p class="note">

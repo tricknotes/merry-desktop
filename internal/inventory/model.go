@@ -90,6 +90,11 @@ type Service struct {
 	Health Health `json:"health"`
 	// Reason explains a state that is not OK, for people.
 	Reason string `json:"reason"`
+	// Unchecked: it runs, but there is no healthcheck and it listens on no
+	// port, so nothing is known about the program inside.
+	Unchecked bool `json:"unchecked"`
+	// ClosedPorts are the ports it usually listens on, if all are closed.
+	ClosedPorts []int `json:"closedPorts"`
 	// Conflict: another container or program has the port or name it needs.
 	Conflict   *Conflict   `json:"conflict"`
 	Image      string      `json:"image"`
@@ -119,28 +124,31 @@ type Dependency struct {
 }
 
 type Container struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"`
-	Project  string    `json:"project"`
-	Service  string    `json:"service"`
-	Image    string    `json:"image"`
-	ImageID  string    `json:"imageId"`
-	State    string    `json:"state"`  // as the engine says: running, exited, ...
-	Status   string    `json:"status"` // "Up 3 minutes (healthy)"
-	Health   Health    `json:"health"`
-	Reason   string    `json:"reason"`
-	Output   string    `json:"output"` // what the last failed healthcheck printed
-	OneOff   bool      `json:"oneOff"` // docker compose run
-	ExitCode int       `json:"exitCode"`
-	Created  time.Time `json:"created"`
-	Finished time.Time `json:"finished"` // zero while running or never started
-	Restarts int       `json:"restarts"`
-	Ports    []Port    `json:"ports"`
-	Mounts   []Mount   `json:"mounts"`
-	Networks []string  `json:"networks"`
-	Tty      bool      `json:"tty"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Project string `json:"project"`
+	Service string `json:"service"`
+	Image   string `json:"image"`
+	ImageID string `json:"imageId"`
+	State   string `json:"state"`  // as the engine says: running, exited, ...
+	Status  string `json:"status"` // "Up 3 minutes (healthy)"
+	Health  Health `json:"health"`
+	Reason  string `json:"reason"`
+	// Unchecked is as for a service.
+	Unchecked bool      `json:"unchecked"`
+	Output    string    `json:"output"` // what the last failed healthcheck printed
+	OneOff    bool      `json:"oneOff"` // docker compose run
+	ExitCode  int       `json:"exitCode"`
+	Created   time.Time `json:"created"`
+	Finished  time.Time `json:"finished"` // zero while running or never started
+	Restarts  int       `json:"restarts"`
+	Ports     []Port    `json:"ports"`
+	Mounts    []Mount   `json:"mounts"`
+	Networks  []string  `json:"networks"`
+	Tty       bool      `json:"tty"`
 
 	conflict *Conflict
+	closed   []int
 	env      []string
 }
 

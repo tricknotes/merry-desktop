@@ -9,6 +9,9 @@ export const HEALTH_LABEL: Record<Health, string> = {
   stopped: "停止",
 };
 
+/** Of a container that runs, when nothing tells about the program inside. */
+export const UNCHECKED_LABEL = "動作中(healthcheck なし)";
+
 export const KIND_LABEL: Record<Kind, string> = {
   container: "コンテナ",
   volume: "ボリューム",

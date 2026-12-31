@@ -46,6 +46,8 @@ function box(p: Pick<Project, "name" | "health" | "needs">, bridges: Bridge[]): 
       .filter((n) => n.progress !== "ready")
       .map((n) => `依存先の ${n.project}: ${n.reason}`)
       .join("\n"),
+    unchecked: false,
+    closedPorts: [],
     conflict: null,
     image: "",
     containers: [],
