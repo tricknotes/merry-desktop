@@ -114,6 +114,7 @@ type record struct {
 	NumTotalSteps  int
 	NumCachedSteps int
 	Labels         []struct{ Name, Value string }
+	BuildArgs      []struct{ Name, Value string }
 }
 
 func (r record) label(name string) string {
@@ -231,8 +232,12 @@ func (r record) build() Build {
 		b.Status = Canceled
 	}
 	if r.Error != nil {
-		f := &Failure{Message: r.Error.Message, Step: tidy(r.Error.Name), Logs: append([]string{}, r.Error.Logs...)}
-		f.File, f.Line, f.Source = parseSource(string(r.Error.Sources))
+		mask := r.masker()
+		f := &Failure{Message: mask(r.Error.Message), Step: mask(tidy(r.Error.Name)), Logs: []string{}}
+		for _, l := range r.Error.Logs {
+			f.Logs = append(f.Logs, mask(l))
+		}
+		f.File, f.Line, f.Source = parseSource(mask(string(r.Error.Sources)))
 		b.Failure = f
 	}
 	return b
@@ -276,16 +281,22 @@ func (h *History) Steps(ctx context.Context, ref string) ([]Step, error) {
 	if !validRef.MatchString(ref) {
 		return nil, errors.New("ビルドの番号ではありません: " + ref)
 	}
+	// Without the record it is not known what to hide.
+	r, err := h.inspect(ctx, ref)
+	if err != nil {
+		return nil, errors.New("このビルドの記録を読めません: " + err.Error())
+	}
+	mask := r.masker()
 	out, err := h.Docker(ctx, "buildx", "history", "logs", ref, "--progress", "rawjson")
-	steps := parseSteps(out)
+	steps := parseSteps(out, mask)
 	// It ends with an error if the build did.
 	if err != nil && len(steps) == 0 {
-		return nil, errors.New(strings.TrimSpace(string(out)))
+		return nil, errors.New(mask(strings.TrimSpace(string(out))))
 	}
 	return steps, nil
 }
 
-func parseSteps(out []byte) []Step {
+func parseSteps(out []byte, mask func(string) string) []Step {
 	type vertex struct {
 		Digest    string     `json:"digest"`
 		Name      string     `json:"name"`
@@ -318,9 +329,9 @@ func parseSteps(out []byte) []Step {
 		}
 		for _, v := range msg.Vertexes {
 			s := get(v.Digest)
-			s.Name = cmp.Or(tidy(v.Name), s.Name)
+			s.Name = cmp.Or(mask(tidy(v.Name)), s.Name)
 			s.Cached = s.Cached || v.Cached
-			s.Error = cmp.Or(v.Error, s.Error)
+			s.Error = cmp.Or(mask(v.Error), s.Error)
 			if v.Started != nil && (s.started.IsZero() || v.Started.Before(s.started)) {
 				s.started = *v.Started
 			}
@@ -332,7 +343,9 @@ func parseSteps(out []byte) []Step {
 			s := get(l.Vertex)
 			s.Log += string(l.Data)
 			if len(s.Log) > 2*maxLog {
-				s.Log = s.Log[len(s.Log)-maxLog:]
+				// Before the cut: half of a secret would not be found.
+				s.Log = mask(s.Log)
+				s.Log = s.Log[max(0, len(s.Log)-maxLog):]
 			}
 		}
 	})
@@ -344,6 +357,7 @@ func parseSteps(out []byte) []Step {
 		if s.completed.After(s.started) && !s.started.IsZero() {
 			s.Seconds = s.completed.Sub(s.started).Seconds()
 		}
+		s.Log = mask(s.Log)
 		s.Log = strings.ToValidUTF8(s.Log[max(0, len(s.Log)-maxLog):], "\uFFFD")
 		steps = append(steps, s.Step)
 	}
