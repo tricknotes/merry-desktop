@@ -9,6 +9,10 @@ $exe = Get-Item "$dir\merry-desktop.exe"
 Write-Host "installed: $($exe.VersionInfo.ProductVersion)"
 & "$dir\merry.exe" version
 if ($LASTEXITCODE -ne 0) { throw 'merry.exe failed' }
+# The runner has an English Windows (F-47).
+$language = & "$dir\merry.exe" lang
+Write-Host "language: $language"
+if ($language -notmatch 'English') { throw 'not in the language of Windows' }
 
 $process = Start-Process $exe.FullName -PassThru
 $log = "$env:LOCALAPPDATA\merry-desktop\logs\app.log"

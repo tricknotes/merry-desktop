@@ -14,6 +14,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -60,7 +61,7 @@ func choose(projects []inventory.Project, name, dir string) (inventory.Project, 
 	if name != "" {
 		i := slices.IndexFunc(projects, func(p inventory.Project) bool { return p.Name == name })
 		if i < 0 {
-			return inventory.Project{}, fmt.Errorf("プロジェクトがありません: %s(merry status で一覧を表示します)", name)
+			return inventory.Project{}, fmt.Errorf(i18n.T("プロジェクトがありません: %s(merry status で一覧を表示します)", "There is no such project: %s (merry status lists them)"), name)
 		}
 		return projects[i], nil
 	}
@@ -79,10 +80,10 @@ func choose(projects []inventory.Project, name, dir string) (inventory.Project, 
 			for i, p := range here {
 				names[i] = p.Name
 			}
-			return inventory.Project{}, fmt.Errorf("このフォルダのプロジェクトが複数あります。名前を指定してください: %s", strings.Join(names, ", "))
+			return inventory.Project{}, fmt.Errorf(i18n.T("このフォルダのプロジェクトが複数あります。名前を指定してください: %s", "This folder has several projects. Give a name: %s"), strings.Join(names, ", "))
 		}
 		if filepath.Dir(d) == d {
-			return inventory.Project{}, errors.New("このフォルダのプロジェクトのコンテナがありません。merry up で起動するか、プロジェクト名を指定してください")
+			return inventory.Project{}, errors.New(i18n.T("このフォルダのプロジェクトのコンテナがありません。merry up で起動するか、プロジェクト名を指定してください", "The project of this folder has no containers. Start it with merry up, or give the name of a project"))
 		}
 	}
 }
@@ -98,7 +99,7 @@ func (a *app) project(ctx context.Context, name string) (inventory.Project, erro
 	}
 	p, err := choose(snap.Projects, name, dir)
 	if err == nil && len(p.Containers()) == 0 {
-		err = fmt.Errorf("%s のコンテナがありません。merry up で起動してください", p.Name)
+		err = fmt.Errorf(i18n.T("%s のコンテナがありません。merry up で起動してください", "%s has no containers. Start it with merry up"), p.Name)
 	}
 	return p, err
 }
@@ -116,16 +117,16 @@ func projectArgs(fs *flag.FlagSet, args []string) (string, error) {
 		return "", err
 	}
 	if fs.NArg() > 0 {
-		return "", fmt.Errorf("余分な引数があります: %s", strings.Join(fs.Args(), " "))
+		return "", fmt.Errorf(i18n.T("余分な引数があります: %s", "Unexpected arguments: %s"), strings.Join(fs.Args(), " "))
 	}
 	return name, nil
 }
 
 func (a *app) wait(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("wait", flag.ContinueOnError)
-	asJSON := fs.Bool("json", false, "JSON で出力する")
-	limit := fs.Duration("timeout", 5*time.Minute, "待つ`時間`の上限")
-	tail := fs.Int("tail", 20, "失敗したサービスごとに表示するログの`行数`")
+	asJSON := fs.Bool("json", false, i18n.T("JSON で出力する", "print JSON"))
+	limit := fs.Duration("timeout", 5*time.Minute, i18n.T("待つ`時間`の上限", "longest `time` to wait"))
+	tail := fs.Int("tail", 20, i18n.T("失敗したサービスごとに表示するログの`行数`", "`lines` of the log to show for each failed service"))
 	name, err := projectArgs(fs, args)
 	if err != nil {
 		return err
@@ -135,7 +136,7 @@ func (a *app) wait(ctx context.Context, args []string) error {
 		return err
 	}
 	if !*asJSON {
-		fmt.Fprintf(os.Stderr, "%s の準備が終わるのを待っています…\n", p.Name)
+		fmt.Fprintf(os.Stderr, i18n.T("%s の準備が終わるのを待っています…\n", "Waiting until %s is ready…\n"), p.Name)
 	}
 	var w inventory.Waiter
 	end := time.Now().Add(*limit)
@@ -173,8 +174,8 @@ func (a *app) wait(ctx context.Context, args []string) error {
 
 func (a *app) why(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("why", flag.ContinueOnError)
-	asJSON := fs.Bool("json", false, "JSON で出力する")
-	tail := fs.Int("tail", 20, "サービスごとに表示するログの`行数`")
+	asJSON := fs.Bool("json", false, i18n.T("JSON で出力する", "print JSON"))
+	tail := fs.Int("tail", 20, i18n.T("サービスごとに表示するログの`行数`", "`lines` of the log to show for each service"))
 	name, err := projectArgs(fs, args)
 	if err != nil {
 		return err
@@ -274,30 +275,30 @@ func (a *app) print(r report, asJSON bool) error {
 	return nil
 }
 
-var progressMarks = map[inventory.Progress]string{
-	inventory.Broken: "✗ 異常", inventory.Trouble: "✗ 異常", inventory.Waiting: "… 準備中",
+var progressMarks = map[inventory.Progress]i18n.Phrase{
+	inventory.Broken: i18n.Lazy("✗ 異常", "✗ Failed"), inventory.Trouble: i18n.Lazy("✗ 異常", "✗ Failed"), inventory.Waiting: i18n.Lazy("… 準備中", "… Starting"),
 }
 
 func printReport(out io.Writer, r report) {
 	unmet := (inventory.Project{Needs: r.Needs}).Unmet()
 	switch {
 	case r.Result == inventory.Ready && len(unmet) > 0:
-		fmt.Fprintf(out, "! %s: このプロジェクトのサービスは準備ができていますが、依存先の準備ができていません。\n", r.Project)
+		fmt.Fprintf(out, i18n.T("! %s: このプロジェクトのサービスは準備ができていますが、依存先の準備ができていません。\n", "! %s: its services are ready, but a project it depends on is not.\n"), r.Project)
 	case r.Result == inventory.Ready && slices.ContainsFunc(r.Services, func(f finding) bool { return f.Unchecked }):
-		fmt.Fprintf(out, "✓ %s: コンテナはすべて動いています。中のアプリを確かめられないサービスがあります。\n", r.Project)
+		fmt.Fprintf(out, i18n.T("✓ %s: コンテナはすべて動いています。中のアプリを確かめられないサービスがあります。\n", "✓ %s: all containers are running. For some services, the program inside cannot be checked.\n"), r.Project)
 	case r.Result == inventory.Ready:
-		fmt.Fprintf(out, "✓ %s: すべてのサービスの準備ができています。\n", r.Project)
+		fmt.Fprintf(out, i18n.T("✓ %s: すべてのサービスの準備ができています。\n", "✓ %s: all services are ready.\n"), r.Project)
 	case r.Result == inventory.Waiting:
-		fmt.Fprintf(out, "… %s: まだ準備中のサービスがあります。\n", r.Project)
+		fmt.Fprintf(out, i18n.T("… %s: まだ準備中のサービスがあります。\n", "… %s: some services are still starting.\n"), r.Project)
 	default:
-		fmt.Fprintf(out, "✗ %s: このままでは準備が終わらないサービスがあります。\n", r.Project)
+		fmt.Fprintf(out, i18n.T("✗ %s: このままでは準備が終わらないサービスがあります。\n", "✗ %s: some services will not get ready like this.\n"), r.Project)
 	}
 	for _, u := range unmet {
 		fmt.Fprintf(out, "\n! %s\n", u)
 	}
 	for _, f := range r.Services {
 		if f.Progress == inventory.Ready && f.Unchecked {
-			fmt.Fprintf(out, "\n%s  %s: 待ち受けているポートもないので、中のアプリは確かめていません\n", markUnchecked, f.Service)
+			fmt.Fprintf(out, i18n.T("\n%s  %s: 待ち受けているポートもないので、中のアプリは確かめていません\n", "\n%s  %s: it listens on no port either, so the program inside was not checked\n"), markUnchecked, f.Service)
 			printLogs(out, f)
 		}
 		if f.Progress == inventory.Ready {
@@ -309,18 +310,18 @@ func printReport(out io.Writer, r report) {
 		}
 		fmt.Fprintf(out, "\n%s  %s: %s\n", mark, f.Service, f.Reason)
 		if len(f.BlockedBy) > 0 {
-			fmt.Fprintf(out, "    先に調べるサービス: %s\n", strings.Join(f.BlockedBy, ", "))
+			fmt.Fprintf(out, i18n.T("    先に調べるサービス: %s\n", "    Look at these first: %s\n"), strings.Join(f.BlockedBy, ", "))
 		}
 		if len(f.Affects) > 0 {
-			fmt.Fprintf(out, "    影響: %s\n", strings.Join(f.Affects, ", "))
+			fmt.Fprintf(out, i18n.T("    影響: %s\n", "    Affects: %s\n"), strings.Join(f.Affects, ", "))
 		}
 		if f.Output != "" {
-			fmt.Fprintf(out, "    healthcheck の出力:\n%s", indent(f.Output))
+			fmt.Fprintf(out, i18n.T("    healthcheck の出力:\n%s", "    Output of the healthcheck:\n%s"), indent(f.Output))
 		}
 		printLogs(out, f)
 	}
 	if len(r.Absent) > 0 {
-		fmt.Fprintf(out, "\n未作成: %s\n", strings.Join(r.Absent, ", "))
+		fmt.Fprintf(out, i18n.T("\n未作成: %s\n", "\nNot created: %s\n"), strings.Join(r.Absent, ", "))
 	}
 	for _, c := range r.Conflicts {
 		if c.Name != "" { // a port is the reason of its service
@@ -328,13 +329,13 @@ func printReport(out io.Writer, r report) {
 		}
 	}
 	if len(r.Missing) > 0 {
-		fmt.Fprintln(out, "\n値のない環境変数(merry env で、値の取り出し方を決められます):")
+		fmt.Fprintln(out, i18n.T("\n値のない環境変数(merry env で、値の取り出し方を決められます):", "\nEnvironment variables without a value (merry env sets where the values come from):"))
 		for _, v := range r.Missing {
-			fmt.Fprintf(out, "    %s(%s)\n", v.Name, strings.Join(v.Services, ", "))
+			fmt.Fprintf(out, "    %s%s\n", v.Name, i18n.Paren(strings.Join(v.Services, ", ")))
 		}
 	}
 	if r.EnvError != "" && r.Result != inventory.Ready {
-		fmt.Fprintf(out, "\n環境変数は調べられませんでした: %s\n", r.EnvError)
+		fmt.Fprintf(out, i18n.T("\n環境変数は調べられませんでした: %s\n", "\nCould not check the environment variables: %s\n"), r.EnvError)
 	}
 }
 
@@ -342,7 +343,7 @@ func printLogs(out io.Writer, f finding) {
 	if len(f.Logs) == 0 {
 		return
 	}
-	fmt.Fprintln(out, "    ログ:")
+	fmt.Fprintln(out, i18n.T("    ログ:", "    Log:"))
 	for _, l := range f.Logs {
 		fmt.Fprint(out, indent(l.Text))
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/appinfo"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -62,7 +63,7 @@ var severityRank = map[string]int{"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 
 func (c *Controller) ScanImage(ctx context.Context, image string) (ScanResult, error) {
 	image = strings.TrimSpace(image)
 	if image == "" || strings.HasPrefix(image, "-") || strings.ContainsAny(image, " \t\n") {
-		return ScanResult{}, errors.New("イメージ名が正しくありません")
+		return ScanResult{}, errors.New(i18n.T("イメージ名が正しくありません", "Invalid image name"))
 	}
 	if c.Snapshot().Status != vm.StatusRunning {
 		return ScanResult{}, vm.ErrNotRunning
@@ -73,9 +74,9 @@ func (c *Controller) ScanImage(ctx context.Context, image string) (ScanResult, e
 	}
 	if res.ExitCode != 0 {
 		if strings.Contains(res.Stderr, "No such image") {
-			return ScanResult{}, fmt.Errorf("イメージ %s はこの VM にありません。先に docker pull してください", image)
+			return ScanResult{}, fmt.Errorf(i18n.T("イメージ %s はこの VM にありません。先に docker pull してください", "The image %s is not in this VM. Run docker pull first"), image)
 		}
-		return ScanResult{}, fmt.Errorf("スキャンできませんでした: %s", strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
+		return ScanResult{}, fmt.Errorf(i18n.T("スキャンできませんでした: %s", "The scan failed: %s"), strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
 	}
 	return parseTrivy(image, res.Stdout)
 }
@@ -90,7 +91,7 @@ func parseTrivy(image, out string) (ScanResult, error) {
 		}
 	}
 	if err := json.Unmarshal([]byte(out), &report); err != nil {
-		return ScanResult{}, fmt.Errorf("スキャン結果を読めませんでした: %w", err)
+		return ScanResult{}, fmt.Errorf(i18n.T("スキャン結果を読めませんでした: %w", "Could not read the result of the scan: %w"), err)
 	}
 	r := ScanResult{Image: image, Counts: map[string]int{}, Vulnerabilities: []Vulnerability{}}
 	for sev := range severityRank {
@@ -130,7 +131,7 @@ func (c *Controller) LocalImages(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	if res.ExitCode != 0 {
-		return nil, fmt.Errorf("イメージの一覧を取得できませんでした: %s", lastLine(res.Stderr))
+		return nil, fmt.Errorf(i18n.T("イメージの一覧を取得できませんでした: %s", "Could not list the images: %s"), lastLine(res.Stderr))
 	}
 	images := []string{}
 	for _, l := range lines(res.Stdout) {

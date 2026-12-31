@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // File is one entry of the report.
@@ -52,9 +54,9 @@ func Write(ctx context.Context, path string, sources []Source, secrets ...string
 			}
 		}
 	}
-	summary := "診断レポート\n作成: " + time.Now().Format(time.RFC3339) + "\n認証情報、トークン、プロキシの値は xxxxx に置き換えています。\n"
+	summary := i18n.T("診断レポート\n作成: ", "Diagnostic report\nCreated: ") + time.Now().Format(time.RFC3339) + i18n.T("\n認証情報、トークン、プロキシの値は xxxxx に置き換えています。\n", "\nCredentials, tokens and proxy values are replaced with xxxxx.\n")
 	if len(notes) > 0 {
-		summary += "\n取得できなかったもの:\n"
+		summary += i18n.T("\n取得できなかったもの:\n", "\nCould not be collected:\n")
 		for _, n := range notes {
 			summary += "- " + n + "\n"
 		}

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/atomicfile"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Volume is the copy of one volume.
@@ -45,6 +46,9 @@ type Snapshot struct {
 	Auto    bool     `json:"auto"`
 	Volumes []Volume `json:"volumes"`
 }
+
+// AutoName is what the user reads for a snapshot with Auto.
+func AutoName() string { return i18n.T("巻き戻す前", "Before restore") }
 
 // Size is what the snapshot takes on the disk.
 func (s Snapshot) Size() (n int64) {
@@ -107,6 +111,9 @@ func (s *Store) read(dir string) ([]Snapshot, error) {
 		data, err := os.ReadFile(filepath.Join(dir, e.Name(), metaFile))
 		if err != nil || json.Unmarshal(data, &x) != nil || x.ID != e.Name() {
 			continue // not one of ours
+		}
+		if x.Auto {
+			x.Name = AutoName()
 		}
 		out = append(out, x)
 	}
@@ -204,7 +211,7 @@ func (s *Store) Verify(x Snapshot, v Volume) error {
 		_, err = io.Copy(io.Discard, z)
 	}
 	if err != nil {
-		return fmt.Errorf("%s の %s の保存ファイルが壊れています: %w", x.Name, v.Short, err)
+		return fmt.Errorf(i18n.T("%s の %s の保存ファイルが壊れています: %w", "The saved file of %[2]s in %[1]s is damaged: %[3]w"), x.Name, v.Short, err)
 	}
 	return nil
 }

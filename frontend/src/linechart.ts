@@ -1,3 +1,5 @@
+import { locale, t } from "./i18n";
+
 /**
  * A small SVG line chart with a shared time axis, a crosshair and a tooltip.
  * Colors come from the categorical palette in chart.css (--series-1 .. 8,
@@ -38,7 +40,7 @@ function el<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string,
 }
 
 const clock = (t: number): string =>
-  new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  new Date(t).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
 /** The grid step: 1, 2 or 5 times a power of ten of unit, at most 5 steps up to max. */
 function niceStep(max: number, unit: number): number {
@@ -150,7 +152,7 @@ export function drawLineChart(box: HTMLElement, opts: ChartOptions): void {
       .sort((a, b) => b.v - a.v);
     const head = document.createElement("div");
     head.className = "chart-tip-time";
-    head.textContent = new Date(times[best]).toLocaleTimeString();
+    head.textContent = new Date(times[best]).toLocaleTimeString(locale());
     tip.replaceChildren(
       head,
       ...rows.map((r) => {
@@ -162,7 +164,7 @@ export function drawLineChart(box: HTMLElement, opts: ChartOptions): void {
         return line;
       }),
     );
-    if (rows.length === 0) tip.append("動いているコンテナなし");
+    if (rows.length === 0) tip.append(t("動いているコンテナなし", "no running containers"));
     tip.hidden = false;
     const left = cx + 12 + tip.offsetWidth > width ? cx - 12 - tip.offsetWidth : cx + 12;
     tip.style.left = `${left}px`;

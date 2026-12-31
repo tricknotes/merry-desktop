@@ -22,6 +22,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/core"
 	"github.com/tricknotes/merry-desktop/internal/devui"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/language"
 )
 
 // ui serves the windows of the app to a browser: the main one, as `merry ui`,
@@ -54,6 +55,7 @@ func ui(ctx context.Context, c *core.Controller, vmName string, args []string) e
 	board := host.NewManager(options)
 	if s, err := store.Load(); err == nil {
 		board.Prefer(s.Endpoint)
+		language.Use(s.Language)
 	}
 	service := appservice.New(c, store, nil)
 	service.Board, service.Envs, service.History = board, host.NewEnvs(options), host.NewHistory(board)

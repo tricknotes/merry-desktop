@@ -1,160 +1,167 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VM の設定</title>
+    <title>Merry Desktop</title>
   </head>
-  <body>
+  <body hidden>
     <main>
-      <h1>VM の設定</h1>
-      <p class="status">状態: <span id="status" data-status="stopped">停止中</span></p>
+      <h1><span lang="ja">VM の設定</span><span lang="en">VM settings</span></h1>
+      <p class="status"><span lang="ja">状態</span><span lang="en">Status</span>: <span id="status" data-status="stopped"></span></p>
       <p id="status-detail" class="detail"></p>
       <p class="controls">
-        <button id="start" type="button">起動</button>
-        <button id="stop" type="button">停止</button>
-        <button id="restart" type="button">再起動</button>
+        <button id="start" type="button"><span lang="ja">起動</span><span lang="en">Start</span></button>
+        <button id="stop" type="button"><span lang="ja">停止</span><span lang="en">Stop</span></button>
+        <button id="restart" type="button"><span lang="ja">再起動</span><span lang="en">Restart</span></button>
       </p>
       <form id="settings">
         <label>
-          CPU数
-          <input id="cpus" name="cpus" type="number" min="1" step="1" placeholder="既定" />
+          <span lang="ja">CPU数</span><span lang="en">CPUs</span>
+          <input id="cpus" name="cpus" type="number" min="1" step="1" />
         </label>
         <label>
-          メモリ(MiB)
-          <input id="memory" name="memory" type="number" min="1024" step="512" placeholder="既定" />
+          <span lang="ja">メモリ(MiB)</span><span lang="en">Memory (MiB)</span>
+          <input id="memory" name="memory" type="number" min="1024" step="512" />
         </label>
         <label>
-          ディスク上限(GiB)
-          <input id="disk" name="disk" type="number" min="16" step="1" placeholder="既定" />
+          <span lang="ja">ディスク上限(GiB)</span><span lang="en">Disk limit (GiB)</span>
+          <input id="disk" name="disk" type="number" min="16" step="1" />
         </label>
-        <p class="hint">空欄は既定値(WSL が決める値)です。CPU数とメモリは、ほかの WSL ディストリにも反映されます。</p>
-        <button type="submit">保存</button>
+        <p class="hint"><span lang="ja">空欄は既定値(WSL が決める値)です。CPU数とメモリは、ほかの WSL ディストリにも反映されます。</span><span lang="en">Leave a field empty for the default (chosen by WSL). CPUs and memory also apply to your other WSL distros.</span></p>
+        <button type="submit"><span lang="ja">保存</span><span lang="en">Save</span></button>
       </form>
       <p id="message" role="status"></p>
 
-      <h2>使っていないときの休止</h2>
+      <h2><span lang="ja">使っていないときの休止</span><span lang="en">Sleep when idle</span></h2>
       <label>
-        コンテナが動いておらず docker コマンドも使われていない状態が続いたら、エンジンを止める
+        <span lang="ja">コンテナが動いておらず docker コマンドも使われていない状態が続いたら、エンジンを止める</span><span lang="en">Stop the engine after a time without running containers and docker commands</span>
         <select id="idle-stop">
-          <option value="0">止めない</option>
-          <option value="5">5 分</option>
-          <option value="10">10 分</option>
-          <option value="30">30 分</option>
-          <option value="60">60 分</option>
+          <option value="0"></option>
+          <option value="5"></option>
+          <option value="10"></option>
+          <option value="30"></option>
+          <option value="60"></option>
         </select>
       </label>
-      <p class="hint">止めている間は、エンジンとその周りが使っていたメモリと CPU が空きます。次に docker コマンドを使うと、数秒で自動的に再開します(Windows でも、連携した WSL ディストリでも)。</p>
+      <p class="hint"><span lang="ja">止めている間は、エンジンとその周りが使っていたメモリと CPU が空きます。次に docker コマンドを使うと、数秒で自動的に再開します(Windows でも、連携した WSL ディストリでも)。</span><span lang="en">Meanwhile, the memory and CPU used by the engine are free. The next docker command wakes it within seconds (on Windows and in integrated WSL distros).</span></p>
       <p id="idle-stop-message" role="status"></p>
 
-      <h2>Compose プロジェクトごとの使用量</h2>
+      <h2><span lang="ja">Compose プロジェクトごとの使用量</span><span lang="en">Usage by Compose project</span></h2>
       <table id="usage" class="usage" hidden>
         <thead>
-          <tr><th>プロジェクト</th><th>コンテナ</th><th>CPU</th><th>メモリ</th></tr>
+          <tr><th><span lang="ja">プロジェクト</span><span lang="en">Project</span></th><th><span lang="ja">コンテナ</span><span lang="en">Containers</span></th><th>CPU</th><th><span lang="ja">メモリ</span><span lang="en">Memory</span></th></tr>
         </thead>
         <tbody></tbody>
       </table>
       <p id="usage-message" class="hint"></p>
       <div id="usage-charts" class="usage-charts" hidden>
-        <ul id="usage-legend" class="chart-legend" aria-label="コンテナ"></ul>
-        <h3>CPU(100% が 1 コア分)</h3>
+        <ul id="usage-legend" class="chart-legend" ></ul>
+        <h3><span lang="ja">CPU(100% が 1 コア分)</span><span lang="en">CPU (100% is one core)</span></h3>
         <div id="usage-cpu-chart" class="chart-box"></div>
-        <h3>メモリ</h3>
+        <h3><span lang="ja">メモリ</span><span lang="en">Memory</span></h3>
         <div id="usage-memory-chart" class="chart-box"></div>
-        <p class="hint">この画面を開いている間の、直近 30 分の推移です(10 秒ごと)。8 個目以降のコンテナは「その他」にまとめます。</p>
+        <p class="hint"><span lang="ja">この画面を開いている間の、直近 30 分の推移です(10 秒ごと)。8 個目以降のコンテナは「その他」にまとめます。</span><span lang="en">The last 30 minutes while this window was open (every 10 seconds). From the 8th container on, they are summed up as “Others”.</span></p>
       </div>
-      <p class="controls"><button id="usage-refresh" type="button">更新</button></p>
+      <p class="controls"><button id="usage-refresh" type="button"><span lang="ja">更新</span><span lang="en">Refresh</span></button></p>
 
-      <h2>イメージの脆弱性スキャン</h2>
-      <p class="hint">この VM にあるイメージを Trivy で調べます。初回は脆弱性データベースのダウンロードに時間がかかります。</p>
+      <h2><span lang="ja">イメージの脆弱性スキャン</span><span lang="en">Scan an image for vulnerabilities</span></h2>
+      <p class="hint"><span lang="ja">この VM にあるイメージを Trivy で調べます。初回は脆弱性データベースのダウンロードに時間がかかります。</span><span lang="en">Checks an image in this VM with Trivy. The first scan takes longer, because it downloads the vulnerability database.</span></p>
       <form id="scan" class="inline">
         <input id="scan-image" name="image" list="scan-images" placeholder="nginx:latest" required />
         <datalist id="scan-images"></datalist>
-        <button type="submit">スキャン</button>
+        <button type="submit"><span lang="ja">スキャン</span><span lang="en">Scan</span></button>
       </form>
       <p id="scan-message" role="status"></p>
       <table id="scan-result" class="usage scan" hidden>
         <thead>
-          <tr><th>深刻度</th><th>ID</th><th>パッケージ</th><th>現在の版</th><th>修正版</th></tr>
+          <tr><th><span lang="ja">深刻度</span><span lang="en">Severity</span></th><th>ID</th><th><span lang="ja">パッケージ</span><span lang="en">Package</span></th><th><span lang="ja">現在の版</span><span lang="en">Installed</span></th><th><span lang="ja">修正版</span><span lang="en">Fixed in</span></th></tr>
         </thead>
         <tbody></tbody>
       </table>
 
-      <h2>ディスクの整理</h2>
+      <h2><span lang="ja">ディスクの整理</span><span lang="en">Disk cleanup</span></h2>
       <label class="check">
         <input id="auto-cleanup" type="checkbox" />
-        30日使われていないビルドキャッシュと、タグのないイメージを自動で消す(1日1回)
+        <span lang="ja">30日使われていないビルドキャッシュと、タグのないイメージを自動で消す(1日1回)</span><span lang="en">Automatically remove untagged images and build cache not used for 30 days (once a day)</span>
       </label>
-      <p class="hint">止まっているコンテナと使われていないイメージは、下の候補から選んで消せます。ボリュームはデータが入っているので、ここでは消しません。</p>
-      <p class="controls"><button id="cleanup-load" type="button">候補を表示</button></p>
+      <p class="hint"><span lang="ja">止まっているコンテナと使われていないイメージは、下の候補から選んで消せます。ボリュームはデータが入っているので、ここでは消しません。</span><span lang="en">You can pick stopped containers and unused images to remove below. Volumes hold data, so they are not removed here.</span></p>
+      <p class="controls"><button id="cleanup-load" type="button"><span lang="ja">候補を表示</span><span lang="en">Show candidates</span></button></p>
       <div id="cleanup" hidden>
-        <h3>7日以上止まっているコンテナ</h3>
+        <h3><span lang="ja">7日以上止まっているコンテナ</span><span lang="en">Containers stopped for 7 days or more</span></h3>
         <ul id="cleanup-containers" class="registries"></ul>
-        <h3>どのコンテナも使っていないイメージ</h3>
+        <h3><span lang="ja">どのコンテナも使っていないイメージ</span><span lang="en">Images that no container uses</span></h3>
         <ul id="cleanup-images" class="registries"></ul>
-        <p class="controls"><button id="cleanup-remove" type="button">選んだものを削除</button></p>
-        <h3>ボリューム(表示のみ)</h3>
+        <p class="controls"><button id="cleanup-remove" type="button"><span lang="ja">選んだものを削除</span><span lang="en">Remove selected</span></button></p>
+        <h3><span lang="ja">ボリューム(表示のみ)</span><span lang="en">Volumes (for information)</span></h3>
         <ul id="cleanup-volumes" class="registries"></ul>
       </div>
       <p id="cleanup-message" role="status"></p>
 
-      <h2>ボリュームのバックアップ</h2>
-      <p class="hint">ボリュームの中身を tar.gz にして、次のフォルダに保存します: <code id="backup-folder"></code>。データベースなどは、コンテナを止めてからバックアップしてください。復元は、まだないボリュームか、空で使われていないボリュームにだけ行います(上書きはしません)。</p>
-      <p class="controls"><button id="volumes-load" type="button">ボリュームとバックアップを表示</button></p>
+      <h2><span lang="ja">ボリュームのバックアップ</span><span lang="en">Volume backups</span></h2>
+      <p class="hint">
+        <span lang="ja">ボリュームの中身を tar.gz にして、次のフォルダに保存します:</span>
+        <span lang="en">Saves what is in a volume as a tar.gz file in this folder:</span>
+        <code id="backup-folder"></code><span lang="ja">。データベースなどは、コンテナを止めてからバックアップしてください。復元は、まだないボリュームか、空で使われていないボリュームにだけ行います(上書きはしません)。</span><span lang="en">. Stop the containers of databases and the like before a backup. A backup is only restored into a volume that does not exist yet, or that is empty and unused (nothing is overwritten).</span>
+      </p>
+      <p class="controls"><button id="volumes-load" type="button"><span lang="ja">ボリュームとバックアップを表示</span><span lang="en">Show volumes and backups</span></button></p>
       <div id="volumes-box" hidden>
-        <h3>ボリューム</h3>
+        <h3><span lang="ja">ボリューム</span><span lang="en">Volumes</span></h3>
         <ul id="volumes" class="registries"></ul>
-        <h3>バックアップ</h3>
+        <h3><span lang="ja">バックアップ</span><span lang="en">Backups</span></h3>
         <ul id="volume-backups" class="registries"></ul>
       </div>
       <p id="volumes-message" role="status"></p>
 
-      <h2>WSL との連携</h2>
-      <p class="hint">チェックしたディストリの docker CLI から、この VM を使えます(ディストリのファイルのバインドマウントも使えます)。</p>
+      <h2><span lang="ja">WSL との連携</span><span lang="en">WSL integration</span></h2>
+      <p class="hint"><span lang="ja">チェックしたディストリの docker CLI から、この VM を使えます(ディストリのファイルのバインドマウントも使えます)。</span><span lang="en">The docker CLI in the checked distros can use this VM (bind mounts of files in the distro work too).</span></p>
       <ul id="integrations" class="registries"></ul>
       <p class="controls">
-        <button id="save-integrations" type="button">保存</button>
-        <button id="reset-integrations" type="button">既定に戻す</button>
+        <button id="save-integrations" type="button"><span lang="ja">保存</span><span lang="en">Save</span></button>
+        <button id="reset-integrations" type="button"><span lang="ja">既定に戻す</span><span lang="en">Back to default</span></button>
       </p>
       <p id="integrations-message" role="status"></p>
 
-      <h2>ビルドのプロキシ</h2>
+      <h2><span lang="ja">ビルドのプロキシ</span><span lang="en">Proxy for builds</span></h2>
       <label class="check">
         <input id="build-proxy" type="checkbox" />
-        docker build にもプロキシを渡す
+        <span lang="ja">docker build にもプロキシを渡す</span><span lang="en">Pass the proxy to docker build too</span>
       </label>
-      <p class="hint">docker の設定ファイル(~/.docker/config.json)の proxies に、検出したプロキシを書き込みます(元のファイルはバックアップします)。自分で設定した proxies は変更しません。パスワードつきのプロキシは書き込みません。</p>
+      <p class="hint"><span lang="ja">docker の設定ファイル(~/.docker/config.json)の proxies に、検出したプロキシを書き込みます(元のファイルはバックアップします)。自分で設定した proxies は変更しません。パスワードつきのプロキシは書き込みません。</span><span lang="en">Writes the detected proxy to proxies in the docker config file (~/.docker/config.json), after a backup of the file. Proxies you have set yourself are not changed. A proxy with a password is not written.</span></p>
       <ul id="build-proxy-result" class="registries"></ul>
 
-      <h2>コンテナの証明書</h2>
+      <h2><span lang="ja">コンテナの証明書</span><span lang="en">Certificates in containers</span></h2>
       <label class="check">
         <input id="container-ca" type="checkbox" />
-        新しいコンテナに、Windows が信頼している証明書を渡す
+        <span lang="ja">新しいコンテナに、Windows が信頼している証明書を渡す</span><span lang="en">Give new containers the certificates that Windows trusts</span>
       </label>
-      <p class="hint">社内のプロキシが TLS を検査していると、コンテナの中の npm、pip、curl、git が証明書エラーになります。オンにすると、VM の証明書の束を /etc/ssl/merry-desktop/ca-certificates.crt に読み取り専用でマウントし、SSL_CERT_FILE などの環境変数でそれを指します。コンテナが自分で設定した値は変えません。作り直したコンテナから反映されます。</p>
+      <p class="hint"><span lang="ja">社内のプロキシが TLS を検査していると、コンテナの中の npm、pip、curl、git が証明書エラーになります。オンにすると、VM の証明書の束を /etc/ssl/merry-desktop/ca-certificates.crt に読み取り専用でマウントし、SSL_CERT_FILE などの環境変数でそれを指します。コンテナが自分で設定した値は変えません。作り直したコンテナから反映されます。</span><span lang="en">If a company proxy inspects TLS, npm, pip, curl and git in containers fail with certificate errors. This mounts the certificates of the VM read-only at /etc/ssl/merry-desktop/ca-certificates.crt and points SSL_CERT_FILE and similar variables at it. Values set by the container itself are not changed. It applies to containers once they are created again.</span></p>
       <p id="container-ca-message" role="status"></p>
 
-      <h2>社内レジストリ</h2>
-      <p class="hint">ログイン情報は Windows の資格情報マネージャーに保存されます。</p>
+      <h2><span lang="ja">社内レジストリ</span><span lang="en">Company registries</span></h2>
+      <p class="hint"><span lang="ja">ログイン情報は Windows の資格情報マネージャーに保存されます。</span><span lang="en">Logins are stored in the Windows Credential Manager.</span></p>
       <ul id="registries" class="registries"></ul>
       <form id="add-registry" class="inline">
         <input id="registry" name="registry" placeholder="registry.example.com" />
-        <button type="submit">追加</button>
+        <button type="submit"><span lang="ja">追加</span><span lang="en">Add</span></button>
       </form>
       <form id="login" hidden>
-        <p>ログイン: <strong id="login-server"></strong></p>
+        <p><span lang="ja">ログイン</span><span lang="en">Log in</span>: <strong id="login-server"></strong></p>
         <label>
-          ユーザー名
+          <span lang="ja">ユーザー名</span><span lang="en">User name</span>
           <input id="username" name="username" autocomplete="username" required />
         </label>
         <label>
-          パスワード(またはトークン)
+          <span lang="ja">パスワード(またはトークン)</span><span lang="en">Password (or token)</span>
           <input id="password" name="password" type="password" autocomplete="current-password" required />
         </label>
-        <button type="submit">ログイン</button>
+        <button type="submit"><span lang="ja">ログイン</span><span lang="en">Log in</span></button>
       </form>
       <p id="registry-message" role="status"></p>
     </main>
-    <script type="module" src="/src/settings.ts"></script>
+    <script type="module">
+      import { boot } from "/src/boot.ts";
+      void boot(() => import("/src/settings.ts"));
+    </script>
   </body>
 </html>

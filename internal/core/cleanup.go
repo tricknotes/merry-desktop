@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -44,7 +45,7 @@ func (c *Controller) AutoCleanup(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	if res.ExitCode != 0 {
-		return 0, fmt.Errorf("自動の整理に失敗しました: %s", strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
+		return 0, fmt.Errorf(i18n.T("自動の整理に失敗しました: %s", "The automatic cleanup failed: %s"), strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
 	}
 	var freed int64
 	for _, l := range lines(res.Stdout) {
@@ -122,7 +123,7 @@ func (c *Controller) CleanupCandidates(ctx context.Context) (CleanupReport, erro
 		return CleanupReport{}, err
 	}
 	if res.ExitCode != 0 {
-		return CleanupReport{}, fmt.Errorf("候補を取得できませんでした: %s", strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
+		return CleanupReport{}, fmt.Errorf(i18n.T("候補を取得できませんでした: %s", "Could not get the list: %s"), strings.TrimSpace(lastLine(res.Stderr+res.Stdout)))
 	}
 	return parseCleanup(res.Stdout, time.Now())
 }
@@ -130,7 +131,7 @@ func (c *Controller) CleanupCandidates(ctx context.Context) (CleanupReport, erro
 func parseCleanup(out string, now time.Time) (CleanupReport, error) {
 	parts := strings.Split(strings.ReplaceAll(out, "\r", ""), cleanupSeparator+"\n")
 	if len(parts) != 3 {
-		return CleanupReport{}, errors.New("候補の出力を読めませんでした")
+		return CleanupReport{}, errors.New(i18n.T("候補の出力を読めませんでした", "Could not read the list"))
 	}
 	var df struct {
 		Images []struct {
@@ -145,7 +146,7 @@ func parseCleanup(out string, now time.Time) (CleanupReport, error) {
 		BuildCache []struct{ Size string }
 	}
 	if err := json.Unmarshal([]byte(parts[0]), &df); err != nil {
-		return CleanupReport{}, fmt.Errorf("候補の出力を読めませんでした: %w", err)
+		return CleanupReport{}, fmt.Errorf(i18n.T("候補の出力を読めませんでした: %w", "Could not read the list: %w"), err)
 	}
 	stoppedAt := map[string]time.Time{}
 	for _, l := range lines(parts[1]) {
@@ -178,7 +179,7 @@ func parseCleanup(out string, now time.Time) (CleanupReport, error) {
 		r.Containers = append(r.Containers, CleanupItem{
 			ID: ctr.ID, Name: ctr.Names, Project: label(ctr.Labels, "com.docker.compose.project"),
 			SizeBytes: parseSize(firstField(ctr.Size)),
-			Detail:    fmt.Sprintf("%d 日前から停止(%s)", int(now.Sub(t).Hours()/24), ctr.Image),
+			Detail:    stoppedDetail(int(now.Sub(t).Hours()/24), ctr.Image),
 		})
 	}
 	for _, img := range df.Images {
@@ -187,18 +188,18 @@ func parseCleanup(out string, now time.Time) (CleanupReport, error) {
 		}
 		item := CleanupItem{ID: img.ID, Name: img.Repository + ":" + img.Tag, SizeBytes: parseSize(img.Size)}
 		if built[img.ID] {
-			item.Detail = "手元でビルドしたイメージ(消すとビルドし直しになります)"
+			item.Detail = i18n.T("手元でビルドしたイメージ(消すとビルドし直しになります)", "built on this computer (once removed, it has to be built again)")
 		}
 		r.Images = append(r.Images, item)
 	}
 	for _, v := range df.Volumes {
 		inUse := v.Links != "0"
-		detail := "どのコンテナも使っていません"
+		detail := i18n.T("どのコンテナも使っていません", "no container uses it")
 		if inUse {
-			detail = "コンテナが使っています"
+			detail = i18n.T("コンテナが使っています", "in use by a container")
 		}
 		if v.Name == trivyCache {
-			detail = "脆弱性スキャンのデータベース(消しても次のスキャンでダウンロードし直します)"
+			detail = i18n.T("脆弱性スキャンのデータベース(消しても次のスキャンでダウンロードし直します)", "database of the vulnerability scan (once removed, the next scan downloads it again)")
 		}
 		r.Volumes = append(r.Volumes, CleanupItem{
 			ID: v.Name, Name: v.Name, Project: label(v.Labels, "com.docker.compose.project"),
@@ -255,7 +256,7 @@ func (c *Controller) RemoveUnused(ctx context.Context, containers, images []stri
 	}
 	for _, id := range append(append([]string{}, containers...), images...) {
 		if !engineID.MatchString(id) {
-			return fmt.Errorf("ID が正しくありません: %q", id)
+			return fmt.Errorf(i18n.T("ID が正しくありません: %q", "Invalid ID: %q"), id)
 		}
 	}
 	var errs []error
@@ -275,7 +276,11 @@ func (c *Controller) RemoveUnused(ctx context.Context, containers, images []stri
 		run(append([]string{"docker", "image", "rm"}, images...)...)
 	}
 	if len(errs) > 0 {
-		return fmt.Errorf("一部を削除できませんでした: %w", errors.Join(errs...))
+		return fmt.Errorf(i18n.T("一部を削除できませんでした: %w", "Some could not be removed: %w"), errors.Join(errs...))
 	}
 	return nil
+}
+
+func stoppedDetail(days int, image string) string {
+	return i18n.T(fmt.Sprintf("%d 日前から停止(%s)", days, image), fmt.Sprintf("stopped %s ago (%s)", i18n.Count(days, "day"), image))
 }

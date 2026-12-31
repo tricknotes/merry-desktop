@@ -11,6 +11,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 const (
@@ -304,50 +305,50 @@ func judge(rc dockerapi.Container, d dockerapi.ContainerDetail, exit int) (Healt
 	case "running":
 		switch {
 		case strings.Contains(rc.Status, "(unhealthy)"):
-			return Failed, "healthcheck が失敗しています"
+			return Failed, i18n.T("healthcheck が失敗しています", "the healthcheck is failing")
 		case strings.Contains(rc.Status, "(health: starting)"):
-			return Starting, "healthcheck の成功を待っています"
+			return Starting, i18n.T("healthcheck の成功を待っています", "waiting for the healthcheck to succeed")
 		}
 		return OK, ""
 	case "restarting":
 		if d.State.OOMKilled {
-			return Failed, "メモリ不足で落ち、再起動を繰り返しています"
+			return Failed, i18n.T("メモリ不足で落ち、再起動を繰り返しています", "it keeps running out of memory and restarting")
 		}
-		return Failed, fmt.Sprintf("終了コード %d で落ち、再起動を繰り返しています", exit)
+		return Failed, fmt.Sprintf(i18n.T("終了コード %d で落ち、再起動を繰り返しています", "it keeps failing with exit code %d and restarting"), exit)
 	case "paused":
-		return Warning, "一時停止しています"
+		return Warning, i18n.T("一時停止しています", "paused")
 	case "created":
 		if d.State.Error != "" {
-			return Failed, "起動できませんでした: " + d.State.Error
+			return Failed, i18n.T("起動できませんでした: ", "could not start: ") + d.State.Error
 		}
-		return Stopped, "まだ起動していません"
+		return Stopped, i18n.T("まだ起動していません", "not started yet")
 	case "removing":
-		return Stopped, "削除しています"
+		return Stopped, i18n.T("削除しています", "being removed")
 	}
 	switch {
 	case d.State.OOMKilled:
-		return Failed, "メモリ不足で強制終了しました"
+		return Failed, i18n.T("メモリ不足で強制終了しました", "killed because it ran out of memory")
 	case d.State.Error != "":
-		return Failed, "起動できませんでした: " + d.State.Error
+		return Failed, i18n.T("起動できませんでした: ", "could not start: ") + d.State.Error
 	case exit == 0:
-		return Done, "正常に終了しました"
+		return Done, i18n.T("正常に終了しました", "finished successfully")
 	case exit == 137:
-		return Stopped, "強制終了されました(終了コード 137)"
+		return Stopped, i18n.T("強制終了されました(終了コード 137)", "killed (exit code 137)")
 	case exit == 130 || exit == 143:
 		// SIGINT or SIGTERM: somebody stopped it.
-		return Stopped, "停止しました"
+		return Stopped, i18n.T("停止しました", "stopped")
 	}
-	return Failed, fmt.Sprintf("終了コード %d で終了しました%s", exit, exitHint(exit))
+	return Failed, fmt.Sprintf(i18n.T("終了コード %d で終了しました%s", "exited with code %d%s"), exit, exitHint(exit))
 }
 
 func exitHint(code int) string {
 	switch code {
 	case 126:
-		return "(コマンドを実行する権限がありません)"
+		return i18n.T("(コマンドを実行する権限がありません)", " (no permission to run the command)")
 	case 127:
-		return "(コマンドが見つかりません)"
+		return i18n.T("(コマンドが見つかりません)", " (command not found)")
 	case 139:
-		return "(メモリの不正なアクセス)"
+		return i18n.T("(メモリの不正なアクセス)", " (invalid memory access)")
 	}
 	return ""
 }
@@ -406,7 +407,7 @@ func buildServices(byName map[string][]Container, depends map[string][]Dependenc
 			}
 		}
 		if jobs[n] && s.Health == OK {
-			s.Health, s.Reason = Starting, "完了を待っています"
+			s.Health, s.Reason = Starting, i18n.T("完了を待っています", "waiting for it to finish")
 		}
 		for _, c := range s.Containers {
 			if c.OneOff && len(s.Containers) > 1 {
@@ -472,7 +473,7 @@ func serviceHealth(cs []Container) (Health, string) {
 		}
 	}
 	if len(regular) == 0 {
-		return Stopped, "docker compose run で作られたコンテナだけがあります"
+		return Stopped, i18n.T("docker compose run で作られたコンテナだけがあります", "there are only containers made by docker compose run")
 	}
 	worst, active := regular[0], 0
 	for _, c := range regular {
@@ -484,7 +485,7 @@ func serviceHealth(cs []Container) (Health, string) {
 		}
 	}
 	if worst.Health == OK && active < len(regular) {
-		return Warning, fmt.Sprintf("%d 個のうち %d 個だけが動いています", len(regular), active)
+		return Warning, fmt.Sprintf(i18n.T("%d 個のうち %d 個だけが動いています", "only %[2]d of %[1]d are running"), len(regular), active)
 	}
 	return worst.Health, worst.Reason
 }

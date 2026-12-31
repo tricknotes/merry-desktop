@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -67,7 +68,7 @@ func Scale(p inventory.Project) map[string]int {
 // fails, the old ones keep running.
 func (s Starter) Rebuild(ctx context.Context, p inventory.Project, service string, freshVolumes bool) error {
 	if !slices.ContainsFunc(p.Services, func(x inventory.Service) bool { return x.Name == service }) {
-		return fmt.Errorf("%s に %s というサービスはありません", p.Name, service)
+		return fmt.Errorf(i18n.T("%s に %s というサービスはありません", "%s has no service %s"), p.Name, service)
 	}
 	return s.compose(ctx, p, RebuildArgs([]string{service}, Scale(p), freshVolumes), service)
 }
@@ -103,7 +104,7 @@ func (s Starter) compose(ctx context.Context, p inventory.Project, args []string
 			return s.Board.Explain(ctx, s.hide(ctx, p, err))
 		}
 		if err := s.Board.CreateNetwork(ctx, name); err != nil {
-			return fmt.Errorf("ネットワーク %s を作れませんでした: %w", name, err)
+			return fmt.Errorf(i18n.T("ネットワーク %s を作れませんでした: %w", "Could not create the network %s: %w"), name, err)
 		}
 		created[name] = true
 	}
@@ -155,14 +156,14 @@ func (s Starter) Start(ctx context.Context, names []string, say func(string)) er
 		if inventory.Usable(p).Progress == inventory.Ready {
 			continue
 		}
-		say(name + " を起動しています…")
+		say(i18n.T(name+" を起動しています…", "Starting "+name+"…"))
 		if err = s.start(ctx, p); err == nil {
 			err = s.ready(ctx, name)
 		}
 		if err != nil {
-			err = fmt.Errorf("%s を起動できませんでした: %w", name, err)
+			err = fmt.Errorf(i18n.T("%s を起動できませんでした: %w", "Could not start %s: %w"), name, err)
 			if i < len(names)-1 {
-				err = fmt.Errorf("%w\nこのあとの %s は起動していません", err, names[i+1])
+				err = fmt.Errorf(i18n.T("%w\nこのあとの %s は起動していません", "%w\nNot started, because they come after it: %s"), err, names[i+1])
 			}
 			return err
 		}
@@ -207,7 +208,7 @@ func (s Starter) ready(ctx context.Context, name string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("準備が終わるのを待ちきれませんでした")
+			return errors.New(i18n.T("準備が終わるのを待ちきれませんでした", "It did not get ready in time"))
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -222,7 +223,7 @@ func (s Starter) Stop(ctx context.Context, names []string) error {
 			err = s.Board.ActOnProject(ctx, p.Name, nil, inventory.ActionStop)
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s を停止できませんでした: %w", names[i], err))
+			errs = append(errs, fmt.Errorf(i18n.T("%s を停止できませんでした: %w", "Could not stop %s: %w"), names[i], err))
 		}
 	}
 	return errors.Join(errs...)

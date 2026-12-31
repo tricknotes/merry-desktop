@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -70,7 +71,7 @@ func (c *Controller) Volumes(ctx context.Context) ([]VolumeInfo, error) {
 		return nil, err
 	}
 	if res.ExitCode != 0 {
-		return nil, fmt.Errorf("ボリュームの一覧を取得できませんでした: %s", lastLine(res.Stderr+res.Stdout))
+		return nil, fmt.Errorf(i18n.T("ボリュームの一覧を取得できませんでした: %s", "Could not list the volumes: %s"), lastLine(res.Stderr+res.Stdout))
 	}
 	out := []VolumeInfo{}
 	for _, l := range lines(res.Stdout) {
@@ -82,22 +83,25 @@ func (c *Controller) Volumes(ctx context.Context) ([]VolumeInfo, error) {
 
 // volumeDirScript prints the directory of a local volume, or fails with a
 // message for the user. $1 is the volume.
-const volumeDirScript = `dir_of() {
+func volumeDirScript() string {
+	return `dir_of() {
   info=$(docker volume inspect --format '{{.Driver}}	{{len .Options}}	{{.Mountpoint}}' "$1") || return 1
   driver=$(printf '%s' "$info" | cut -f1)
   opts=$(printf '%s' "$info" | cut -f2)
   if [ "$driver" != local ] || [ "$opts" != 0 ]; then
-    echo "error: ボリューム $1 は種類が特殊なため扱えません(ドライバー $driver)" >&2
+    echo "error: ` + i18n.T("ボリューム $1 は種類が特殊なため扱えません(ドライバー $driver)", "Volumes of the kind of $1 are not supported (driver $driver)") + `" >&2
     return 1
   fi
   printf '%s' "$info" | cut -f3
 }
 `
+}
 
 // backupScript writes the archive next to its final name first, so a failed
 // backup never leaves a file that looks complete. $1 volume, $2 directory in
 // the VM, $3 file name.
-var backupScript = volumeDirScript + `set -e
+func backupScript() string {
+	return volumeDirScript() + `set -e
 src=$(dir_of "$1")
 mkdir -p "$2"
 docker ps --filter volume="$1" --format 'in-use	{{.Names}}'
@@ -105,25 +109,26 @@ tar -czf "$2/$3.partial" -C "$src" .
 mv "$2/$3.partial" "$2/$3"
 echo "size	$(stat -c %s "$2/$3")"
 `
+}
 
 // BackupVolume writes a gzip tar of the volume into hostDir (a host folder)
 // and returns the file name. A running container that uses the volume does
 // not stop the backup; it is reported in InUseBy.
 func (c *Controller) BackupVolume(ctx context.Context, volume, hostDir string) (BackupResult, error) {
 	if !volumeName.MatchString(volume) {
-		return BackupResult{}, fmt.Errorf("ボリューム名が正しくありません: %q", volume)
+		return BackupResult{}, fmt.Errorf(i18n.T("ボリューム名が正しくありません: %q", "Invalid volume name: %q"), volume)
 	}
 	dir, err := c.vmPath(hostDir)
 	if err != nil {
 		return BackupResult{}, err
 	}
 	file := BackupFileName(volume, time.Now())
-	res, err := c.backend.Exec(ctx, []string{"sh", "-c", backupScript, "sh", volume, dir, file})
+	res, err := c.backend.Exec(ctx, []string{"sh", "-c", backupScript(), "sh", volume, dir, file})
 	if err != nil {
 		return BackupResult{}, err
 	}
 	if res.ExitCode != 0 {
-		return BackupResult{}, fmt.Errorf("バックアップできませんでした: %s", userError(res))
+		return BackupResult{}, fmt.Errorf(i18n.T("バックアップできませんでした: %s", "The backup failed: %s"), userError(res))
 	}
 	r := BackupResult{File: file, InUseBy: []string{}}
 	for _, l := range lines(res.Stdout) {
@@ -141,11 +146,12 @@ func (c *Controller) BackupVolume(ctx context.Context, volume, hostDir string) (
 // restoreScript restores into a new volume, or an existing one that is empty
 // and unused, so that no data is ever overwritten. A volume it created is
 // removed again when the restore fails. $1 volume, $2 archive in the VM.
-var restoreScript = volumeDirScript + `[ -f "$2" ] || { echo "error: バックアップのファイルがありません" >&2; exit 1; }
+func restoreScript() string {
+	return volumeDirScript() + `[ -f "$2" ] || { echo "error: ` + i18n.T("バックアップのファイルがありません", "The backup file does not exist") + `" >&2; exit 1; }
 created=
 if docker volume inspect "$1" >/dev/null 2>&1; then
   if [ -n "$(docker ps -a --filter volume="$1" -q)" ]; then
-    echo "error: ボリューム $1 はコンテナが使っています。別の名前を指定してください" >&2; exit 1
+    echo "error: ` + i18n.T("ボリューム $1 はコンテナが使っています。別の名前を指定してください", "A container uses the volume $1. Give another name") + `" >&2; exit 1
   fi
 else
   docker volume create "$1" >/dev/null || exit 1
@@ -153,33 +159,34 @@ else
 fi
 dst=$(dir_of "$1") || exit 1
 if [ -z "$created" ] && [ -n "$(ls -A "$dst")" ]; then
-  echo "error: ボリューム $1 は空ではありません。上書きしないので、別の名前を指定してください" >&2; exit 1
+  echo "error: ` + i18n.T("ボリューム $1 は空ではありません。上書きしないので、別の名前を指定してください", "The volume $1 is not empty. Nothing is overwritten, so give another name") + `" >&2; exit 1
 fi
 if ! tar -xzf "$2" -C "$dst"; then
   [ -n "$created" ] && docker volume rm "$1" >/dev/null
-  echo "error: 展開できませんでした" >&2; exit 1
+  echo "error: ` + i18n.T("展開できませんでした", "Could not unpack the backup") + `" >&2; exit 1
 fi
 `
+}
 
 // RestoreVolume restores the backup hostFile (in a host folder) into volume.
 // The volume must not exist yet, or be empty and unused.
 func (c *Controller) RestoreVolume(ctx context.Context, hostFile, volume string) error {
 	if !volumeName.MatchString(volume) {
-		return fmt.Errorf("ボリューム名が正しくありません: %q", volume)
+		return fmt.Errorf(i18n.T("ボリューム名が正しくありません: %q", "Invalid volume name: %q"), volume)
 	}
 	file, err := c.vmPath(hostFile)
 	if err != nil {
 		return err
 	}
 	if !backupFile.MatchString(path.Base(file)) {
-		return fmt.Errorf("バックアップのファイルではありません: %s", hostFile)
+		return fmt.Errorf(i18n.T("バックアップのファイルではありません: %s", "Not a backup file: %s"), hostFile)
 	}
-	res, err := c.backend.Exec(ctx, []string{"sh", "-c", restoreScript, "sh", volume, file})
+	res, err := c.backend.Exec(ctx, []string{"sh", "-c", restoreScript(), "sh", volume, file})
 	if err != nil {
 		return err
 	}
 	if res.ExitCode != 0 {
-		return fmt.Errorf("復元できませんでした: %s", userError(res))
+		return fmt.Errorf(i18n.T("復元できませんでした: %s", "The restore failed: %s"), userError(res))
 	}
 	return nil
 }

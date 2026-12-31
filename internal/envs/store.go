@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/tricknotes/merry-desktop/internal/atomicfile"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Config is what the user chose for one project.
@@ -54,7 +55,7 @@ func (s *Store) load() (map[string]Config, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(data, &all); err != nil {
-		return nil, errors.New(s.Path + " を読めません: " + err.Error())
+		return nil, errors.New(s.Path + i18n.T(" を読めません: ", " cannot be read: ") + err.Error())
 	}
 	return all, nil
 }

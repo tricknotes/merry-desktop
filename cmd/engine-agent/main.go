@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/engineapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/mux"
 )
 
@@ -107,7 +108,7 @@ func serveStdio(args []string) error {
 	session := mux.Server(stdio{Reader: os.Stdin, Writer: os.Stdout})
 	// What every proxy does to a new container; each adds its path translation.
 	base := engineapi.Options{
-		Env: env, CABundle: *caBundle, WarnSlowBinds: true,
+		Env: env, CABundle: *caBundle, WarnSlowBinds: true, Language: languageOf(session),
 		CheckPorts: portChecker(session), Notify: noticeSender(session),
 	}
 	// The idle stop also starts an engine that is not running (a previous
@@ -187,6 +188,29 @@ func portChecker(session *mux.Session) func(context.Context, []engineapi.PortReq
 			return nil
 		}
 		return warnings
+	}
+}
+
+// controlLanguage asks the host which language the user reads (F-47); the
+// reply is "ja" or "en".
+const controlLanguage = "language:"
+
+// languageOf returns a function that asks the host for the language. It is
+// English if the host does not answer: the check must never block a container
+// create.
+func languageOf(session *mux.Session) func(context.Context) i18n.Lang {
+	return func(context.Context) i18n.Lang {
+		st, err := session.Open([]byte(controlLanguage))
+		if err != nil {
+			return i18n.English
+		}
+		defer st.Close()
+		_ = st.SetReadDeadline(time.Now().Add(5 * time.Second))
+		reply, err := io.ReadAll(io.LimitReader(st, 16))
+		if err != nil {
+			return i18n.English
+		}
+		return i18n.Lang(reply)
 	}
 }
 

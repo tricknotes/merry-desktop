@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Action is something to do with containers.
@@ -54,7 +55,7 @@ func (m *Manager) ActOnProject(ctx context.Context, name string, services []stri
 	}
 	i := slices.IndexFunc(snap.Projects, func(p Project) bool { return p.Name == name })
 	if i < 0 {
-		return fmt.Errorf("プロジェクト %s がありません", name)
+		return fmt.Errorf(i18n.T("プロジェクト %s がありません", "There is no project %s"), name)
 	}
 	p := snap.Projects[i]
 	picked := func(s string) bool { return len(services) == 0 || slices.Contains(services, s) }
@@ -199,22 +200,22 @@ func waitContainer(ctx context.Context, c *dockerapi.Client, id, condition strin
 				return nil
 			}
 			if ended {
-				return fmt.Errorf("終了コード %d で終わったので、これを待つサービスを起動しませんでした", d.State.ExitCode)
+				return fmt.Errorf(i18n.T("終了コード %d で終わったので、これを待つサービスを起動しませんでした", "it exited with code %d, so the services that wait for it were not started"), d.State.ExitCode)
 			}
 		} else {
 			if d.State.Health == nil || d.State.Health.Status == "healthy" {
 				return nil
 			}
 			if ended {
-				return fmt.Errorf("終了コード %d で止まったので、これを待つサービスを起動しませんでした", d.State.ExitCode)
+				return fmt.Errorf(i18n.T("終了コード %d で止まったので、これを待つサービスを起動しませんでした", "it stopped with exit code %d, so the services that wait for it were not started"), d.State.ExitCode)
 			}
 			if d.State.Health.Status == "unhealthy" {
-				return errors.New("healthcheck が失敗したので、これを待つサービスを起動しませんでした")
+				return errors.New(i18n.T("healthcheck が失敗したので、これを待つサービスを起動しませんでした", "its healthcheck failed, so the services that wait for it were not started"))
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("準備が終わるのを待ちきれませんでした")
+			return errors.New(i18n.T("準備が終わるのを待ちきれませんでした", "It did not get ready in time"))
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -246,7 +247,7 @@ func (m *Manager) Logs(ctx context.Context, r LogRequest) ([]LogLine, error) {
 	if r.Since != "" {
 		var err error
 		if since, err = time.Parse(time.RFC3339Nano, r.Since); err != nil {
-			return nil, errors.New("since が正しくありません")
+			return nil, errors.New(i18n.T("since が正しくありません", "since is not valid"))
 		}
 		since = since.Add(time.Nanosecond)
 	}

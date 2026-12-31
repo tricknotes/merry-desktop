@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/tricknotes/merry-desktop/internal/engineapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -16,5 +17,5 @@ func (b *Backend) VMPath(hostPath string) (string, error) {
 	if p, ok := engineapi.WindowsPaths(b.distroRoot())(b.hostPath(hostPath)); ok {
 		return p, nil
 	}
-	return "", fmt.Errorf("この場所は VM から使えません: %s", hostPath)
+	return "", fmt.Errorf(i18n.T("この場所は VM から使えません: %s", "The VM cannot use this location: %s"), hostPath)
 }

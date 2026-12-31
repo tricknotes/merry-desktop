@@ -11,6 +11,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/builds"
 	"github.com/tricknotes/merry-desktop/internal/core"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/vm"
@@ -38,6 +39,8 @@ type Service struct {
 	History *builds.History
 	// Emit sends an event to the windows. It must not block.
 	Emit func(name string, data any)
+	// OnLanguage runs after the language changed. nil: nothing to do.
+	OnLanguage func()
 	// BackupDir is the host folder for volume backups (I-03).
 	BackupDir string
 
@@ -97,7 +100,7 @@ func (s *Service) PlanResources(resources vm.Resources) (vm.ResourcePlan, error)
 func (s *Service) ApplyResources(resources vm.Resources, restartNow bool) error {
 	err := s.Controller.ApplyResources(context.Background(), resources, restartNow)
 	if errors.Is(err, vm.ErrNotSupported) {
-		return errors.New("この環境では、まだ変更できません")
+		return errors.New(i18n.T("この環境では、まだ変更できません", "This cannot be changed in this environment yet"))
 	}
 	return err
 }
@@ -168,7 +171,7 @@ func (s *Service) IdleStopMinutes() (int, error) {
 // SetIdleStopMinutes changes it; it applies right away.
 func (s *Service) SetIdleStopMinutes(minutes int) error {
 	if minutes < 0 || minutes > 24*60 {
-		return errors.New("0 から 1440 までの分数を指定してください")
+		return errors.New(i18n.T("0 から 1440 までの分数を指定してください", "Give a number of minutes from 0 to 1440"))
 	}
 	if err := s.Controller.SetIdleStop(context.Background(), time.Duration(minutes)*time.Minute); err != nil {
 		return err
@@ -203,7 +206,7 @@ func (s *Service) RemoveUnused(containers, images []string) error {
 
 func notRunningError(err error) error {
 	if errors.Is(err, vm.ErrNotRunning) {
-		return errors.New("VM が動いていません")
+		return errors.New(i18n.T("VM が動いていません", "The VM is not running"))
 	}
 	return err
 }

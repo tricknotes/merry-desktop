@@ -1,3 +1,4 @@
+import { list, t } from "./i18n";
 import { call } from "./native";
 
 interface Vulnerability {
@@ -37,13 +38,13 @@ function cell(text: string, title?: string): HTMLTableCellElement {
 function render(r: ScanResult): void {
   const total = SEVERITIES.reduce((n, s) => n + (r.counts[s] ?? 0), 0);
   if (total === 0) {
-    messageEl.textContent = `${r.image}: 既知の脆弱性は見つかりませんでした。`;
+    messageEl.textContent = `${r.image}: ${t("既知の脆弱性は見つかりませんでした。", "no known vulnerabilities were found.")}`;
     table.hidden = true;
     return;
   }
   const summary = SEVERITIES.filter((s) => r.counts[s]).map((s) => `${s} ${r.counts[s]}`);
   messageEl.textContent =
-    `${r.image}: ${summary.join("、")}` + (r.truncated ? `(深刻なものから ${r.vulnerabilities.length} 件を表示)` : "");
+    `${r.image}: ${list(summary)}` + (r.truncated ? t(`(深刻なものから ${r.vulnerabilities.length} 件を表示)`, ` (showing the ${r.vulnerabilities.length} most severe)`) : "");
   body.replaceChildren(
     ...r.vulnerabilities.map((v) => {
       const tr = document.createElement("tr");
@@ -53,7 +54,7 @@ function render(r: ScanResult): void {
         cell(v.id, v.title),
         cell(v.package, v.target),
         cell(v.installed),
-        cell(v.fixed || "なし"),
+        cell(v.fixed || t("なし", "none")),
       );
       return tr;
     }),
@@ -80,7 +81,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   button.disabled = true;
   table.hidden = true;
-  messageEl.textContent = "スキャンしています…";
+  messageEl.textContent = t("スキャンしています…", "Scanning…");
   try {
     render(await call<ScanResult>("ScanImage", input.value));
   } catch (error) {

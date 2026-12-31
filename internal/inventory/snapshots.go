@@ -12,6 +12,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/snapshots"
 )
 
@@ -54,7 +55,6 @@ type SnapshotStep struct {
 
 const (
 	helperTarget = "/merry-data"
-	autoName     = "巻き戻す前"
 	tidyTime     = time.Minute
 )
 
@@ -107,12 +107,12 @@ func seenFrom(d ProjectData, x snapshots.Snapshot) SavedSnapshot {
 	for _, v := range x.Volumes {
 		i := slices.IndexFunc(d.Volumes, func(w DataVolume) bool { return w.Short == v.Short })
 		if i < 0 {
-			s.Warnings = append(s.Warnings, fmt.Sprintf("このプロジェクトにはボリューム %s がないので、これは戻しません", v.Short))
+			s.Warnings = append(s.Warnings, fmt.Sprintf(i18n.T("このプロジェクトにはボリューム %s がないので、これは戻しません", "This project has no volume %s, so that one is not restored"), v.Short))
 			continue
 		}
 		s.Usable = true
 		if now := d.Volumes[i].Image; v.Image != "" && v.Image != now && !builtHere(v.Image, now) {
-			s.Warnings = append(s.Warnings, fmt.Sprintf("%s は、保存したときは %s、いまは %s が使っています。版が違うと、読めないことがあります", v.Short, v.Image, now))
+			s.Warnings = append(s.Warnings, fmt.Sprintf(i18n.T("%s は、保存したときは %s、いまは %s が使っています。版が違うと、読めないことがあります", "%s was used by %s when it was saved, and is used by %s now. Another version may not be able to read it"), v.Short, v.Image, now))
 		}
 	}
 	return s
@@ -126,7 +126,7 @@ func builtHere(a, b string) bool {
 
 func (m *Manager) dataOfProject(ctx context.Context, name string) (Snapshot, Project, ProjectData, error) {
 	if m.Snapshots == nil {
-		return Snapshot{}, Project{}, ProjectData{}, errors.New("データの保存先がありません")
+		return Snapshot{}, Project{}, ProjectData{}, errors.New(i18n.T("データの保存先がありません", "There is no place to save data"))
 	}
 	snap, err := m.Load(ctx)
 	if err != nil {
@@ -134,7 +134,7 @@ func (m *Manager) dataOfProject(ctx context.Context, name string) (Snapshot, Pro
 	}
 	i := slices.IndexFunc(snap.Projects, func(p Project) bool { return p.Name == name })
 	if i < 0 {
-		return snap, Project{}, ProjectData{}, fmt.Errorf("プロジェクト %s がありません", name)
+		return snap, Project{}, ProjectData{}, fmt.Errorf(i18n.T("プロジェクト %s がありません", "There is no project %s"), name)
 	}
 	p := snap.Projects[i]
 	d := dataOf(snap, p)
@@ -165,7 +165,7 @@ func (m *Manager) SaveSnapshot(ctx context.Context, project, name string, volume
 		name = m.now().Local().Format("2006-01-02 15:04:05")
 	}
 	if slices.ContainsFunc(d.Snapshots, func(x SavedSnapshot) bool { return x.Name == name }) {
-		return saved, fmt.Errorf("「%s」という名前は、もう使っています", name)
+		return saved, fmt.Errorf(i18n.T("「%s」という名前は、もう使っています", "The name \"%s\" is already taken"), name)
 	}
 	picked := d.Volumes
 	if len(volumes) > 0 {
@@ -173,13 +173,13 @@ func (m *Manager) SaveSnapshot(ctx context.Context, project, name string, volume
 		for _, short := range volumes {
 			i := slices.IndexFunc(d.Volumes, func(v DataVolume) bool { return v.Short == short })
 			if i < 0 {
-				return saved, fmt.Errorf("%s に、保存できるボリューム %s はありません", project, short)
+				return saved, fmt.Errorf(i18n.T("%s に、保存できるボリューム %s はありません", "%s has no volume %s that can be saved"), project, short)
 			}
 			picked = append(picked, d.Volumes[i])
 		}
 	}
 	if len(picked) == 0 {
-		return saved, errors.New("保存できるボリュームがありません(Compose ファイルで名前を付けたボリュームだけを保存します)")
+		return saved, errors.New(i18n.T("保存できるボリュームがありません(Compose ファイルで名前を付けたボリュームだけを保存します)", "There is no volume that can be saved (only volumes named in the Compose file can)"))
 	}
 	err = m.use(ctx, func(c *connection) error {
 		return quiet(ctx, c.client, snap, p, picked, tell, func() error {
@@ -205,10 +205,10 @@ func (m *Manager) copyOut(ctx context.Context, c *dockerapi.Client, p Project, n
 				return err
 			}
 			defer tar.Close()
-			return w.Add(v.Short, v.Image, tar, every(tell, v.Short+" を保存しています"))
+			return w.Add(v.Short, v.Image, tar, every(tell, i18n.T(v.Short+" を保存しています", "Saving "+v.Short)))
 		})
 		if err != nil {
-			return snapshots.Snapshot{}, fmt.Errorf("%s を保存できませんでした: %w", v.Short, err)
+			return snapshots.Snapshot{}, fmt.Errorf(i18n.T("%s を保存できませんでした: %w", "Could not save %s: %w"), v.Short, err)
 		}
 	}
 	return w.Commit()
@@ -226,18 +226,18 @@ func (m *Manager) RestoreSnapshot(ctx context.Context, project, id string, tell 
 	}
 	i := slices.IndexFunc(d.Snapshots, func(x SavedSnapshot) bool { return x.ID == id })
 	if i < 0 {
-		return errors.New("その保存はもうありません")
+		return errors.New(i18n.T("その保存はもうありません", "That snapshot does not exist any more"))
 	}
 	x := d.Snapshots[i]
 	if !x.Usable {
-		return errors.New("この保存にあるボリュームは、このプロジェクトにありません")
+		return errors.New(i18n.T("この保存にあるボリュームは、このプロジェクトにありません", "This project has none of the volumes in this snapshot"))
 	}
 	var targets []DataVolume
 	from := map[string]snapshots.Volume{}
 	for _, v := range x.Volumes {
 		if j := slices.IndexFunc(d.Volumes, func(w DataVolume) bool { return w.Short == v.Short }); j >= 0 {
 			targets, from[v.Short] = append(targets, d.Volumes[j]), v
-			step(tell, "保存した "+v.Short+" を確かめています")
+			step(tell, i18n.T("保存した "+v.Short+" を確かめています", "Checking the saved "+v.Short))
 			if err := m.Snapshots.Verify(x.Snapshot, v); err != nil {
 				return err
 			}
@@ -245,35 +245,35 @@ func (m *Manager) RestoreSnapshot(ctx context.Context, project, id string, tell 
 	}
 	return m.use(ctx, func(c *connection) error {
 		return quiet(ctx, c.client, snap, p, targets, tell, func() error {
-			before, err := m.copyOut(ctx, c.client, p, autoName, true, targets, tell)
+			before, err := m.copyOut(ctx, c.client, p, snapshots.AutoName(), true, targets, tell)
 			if err != nil {
-				return fmt.Errorf("いまのデータを保存できなかったので、巻き戻しませんでした: %w", err)
+				return fmt.Errorf(i18n.T("いまのデータを保存できなかったので、巻き戻しませんでした: %w", "Nothing was restored, because the current data could not be saved: %w"), err)
 			}
 			for n, v := range targets {
-				step(tell, v.Short+" を巻き戻しています")
+				step(tell, i18n.T(v.Short+" を巻き戻しています", "Restoring "+v.Short))
 				changed, err := m.copyIn(ctx, c.client, v, x.Snapshot, from[v.Short])
 				if err == nil {
 					continue
 				}
-				err = fmt.Errorf("%s を巻き戻せませんでした: %w", v.Short, err)
+				err = fmt.Errorf(i18n.T("%s を巻き戻せませんでした: %w", "Could not restore %s: %w"), v.Short, err)
 				if changed {
 					n++
 				}
 				if n > 0 {
-					step(tell, "もとのデータに戻しています")
+					step(tell, i18n.T("もとのデータに戻しています", "Putting the original data back"))
 				}
 				// Also when the user gave up: half of the data is worse.
 				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
 				defer cancel()
 				for k, w := range targets[:n] {
 					if _, again := m.copyIn(ctx, c.client, w, before, before.Volumes[k]); again != nil {
-						return fmt.Errorf("%w\n%s をもとのデータにも戻せませんでした: %w\nもとのデータは「%s」に残っています", err, w.Short, again, autoName)
+						return fmt.Errorf(i18n.T("%w\n%s をもとのデータにも戻せませんでした: %w\nもとのデータは「%s」に残っています", "%w\nCould not put the original data of %s back either: %w\nThe original data is still in \"%s\""), err, w.Short, again, snapshots.AutoName())
 					}
 				}
 				if again := m.Snapshots.Remove(before); again != nil {
 					m.log().Warn("remove the snapshot of what is there now", "err", again)
 				}
-				return fmt.Errorf("%w\nデータは、巻き戻す前のままです", err)
+				return fmt.Errorf(i18n.T("%w\nデータは、巻き戻す前のままです", "%w\nThe data is as it was before"), err)
 			}
 			for _, old := range d.Snapshots {
 				if old.Auto && old.Project == p.Name && old.ID != x.ID {
@@ -295,7 +295,7 @@ func (m *Manager) RemoveSnapshot(ctx context.Context, project, id string) error 
 	}
 	i := slices.IndexFunc(d.Snapshots, func(x SavedSnapshot) bool { return x.ID == id })
 	if i < 0 {
-		return errors.New("その保存はもうありません")
+		return errors.New(i18n.T("その保存はもうありません", "That snapshot does not exist any more"))
 	}
 	return m.Snapshots.Remove(d.Snapshots[i].Snapshot)
 }
@@ -321,9 +321,9 @@ func (m *Manager) copyIn(ctx context.Context, c *dockerapi.Client, v DataVolume,
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "executable file not found") {
-			return changed, errors.New("ボリュームを空にするためのシェル(sh)が、このプロジェクトのどのイメージにもありません")
+			return changed, errors.New(i18n.T("ボリュームを空にするためのシェル(sh)が、このプロジェクトのどのイメージにもありません", "None of the images of this project has the shell (sh) that is needed to empty the volume"))
 		}
-		return changed, fmt.Errorf("ボリュームを空にできませんでした: %w", err)
+		return changed, fmt.Errorf(i18n.T("ボリュームを空にできませんでした: %w", "Could not empty the volume: %w"), err)
 	}
 	return true, withHelper(ctx, c, v, v.images[0], nil, func(id string) error { return c.WriteArchive(ctx, id, "/", f) })
 }
@@ -361,7 +361,7 @@ func quiet(ctx context.Context, c *dockerapi.Client, snap Snapshot, p Project, v
 	others = slices.DeleteFunc(append(others, snap.Loose...), func(ctr Container) bool { return !uses(ctr) })
 	levels := startOrder(p.Services)
 	if slices.ContainsFunc(p.Containers(), func(ctr Container) bool { return ctr.OneOff && uses(ctr) }) {
-		return errors.New("docker compose run のコンテナがボリュームを使っています。終わらせてから、もう一度試してください")
+		return errors.New(i18n.T("docker compose run のコンテナがボリュームを使っています。終わらせてから、もう一度試してください", "A docker compose run container is using the volume. End it and try again"))
 	}
 
 	defer func() {
@@ -369,7 +369,7 @@ func quiet(ctx context.Context, c *dockerapi.Client, snap Snapshot, p Project, v
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), waitLimit+tidyTime)
 		defer cancel()
 		if len(stopped) > 0 {
-			step(tell, "止めたサービスを起動しています")
+			step(tell, i18n.T("止めたサービスを起動しています", "Starting the stopped services"))
 		}
 		var errs []error
 		for i, level := range levels {
@@ -393,11 +393,11 @@ func quiet(ctx context.Context, c *dockerapi.Client, snap Snapshot, p Project, v
 			}
 		}
 		if again := errors.Join(errs...); again != nil {
-			err = errors.Join(err, fmt.Errorf("止めたサービスを起動できませんでした: %w", again))
+			err = errors.Join(err, fmt.Errorf(i18n.T("止めたサービスを起動できませんでした: %w", "Could not start the stopped services again: %w"), again))
 		}
 	}()
 
-	step(tell, "ボリュームを使うサービスを止めています")
+	step(tell, i18n.T("ボリュームを使うサービスを止めています", "Stopping the services that use the volumes"))
 	var mu sync.Mutex
 	stop := func(ctr Container) error {
 		if !uses(ctr) {

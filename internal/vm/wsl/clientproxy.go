@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/tricknotes/merry-desktop/internal/dockerconfig"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -23,12 +24,12 @@ mkdir -p "$HOME/.docker" &&
 cat > "$f.tmp" && mv "$f.tmp" "$f"`
 )
 
-var resultLabels = map[dockerconfig.Result]string{
-	dockerconfig.Written:    "書き込みました",
-	dockerconfig.Removed:    "取り除きました",
-	dockerconfig.Unchanged:  "設定済みです",
-	dockerconfig.UsersOwn:   "利用者が設定したプロキシがあるため、変更しません",
-	dockerconfig.NotPresent: "設定はありません",
+var resultLabels = map[dockerconfig.Result]i18n.Phrase{
+	dockerconfig.Written:    i18n.Lazy("書き込みました", "written"),
+	dockerconfig.Removed:    i18n.Lazy("取り除きました", "removed"),
+	dockerconfig.Unchanged:  i18n.Lazy("設定済みです", "already set"),
+	dockerconfig.UsersOwn:   i18n.Lazy("利用者が設定したプロキシがあるため、変更しません", "not changed, because you have set a proxy yourself"),
+	dockerconfig.NotPresent: i18n.Lazy("設定はありません", "nothing was set"),
 }
 
 // ConfigureClientProxy edits proxies.default in the Windows user's docker
@@ -56,9 +57,9 @@ func (b *Backend) ConfigureClientProxy(ctx context.Context, p vm.ClientProxy, en
 
 func report(lines []string, errs []error, where string, res dockerconfig.Result, err error) ([]string, []error) {
 	if err != nil {
-		return append(lines, where+": 失敗しました: "+err.Error()), append(errs, fmt.Errorf("%s: %w", where, err))
+		return append(lines, where+i18n.T(": 失敗しました: ", ": failed: ")+err.Error()), append(errs, fmt.Errorf("%s: %w", where, err))
 	}
-	return append(lines, where+": "+resultLabels[res]), errs
+	return append(lines, where+": "+resultLabels[res].String()), errs
 }
 
 func editHostDockerConfig(path string, p dockerconfig.Proxy, enable bool, stamp string) (dockerconfig.Result, error) {

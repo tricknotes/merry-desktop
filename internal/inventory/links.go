@@ -15,6 +15,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/atomicfile"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Link says that the project From needs the project To (F-41). Compose cannot
@@ -53,7 +54,7 @@ func (s *LinkStore) load() (map[string][]Link, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(data, &all); err != nil {
-		return nil, errors.New(s.Path + " を読めません: " + err.Error())
+		return nil, errors.New(s.Path + i18n.T(" を読めません: ", " cannot be read: ") + err.Error())
 	}
 	return all, nil
 }
@@ -94,7 +95,7 @@ func (s *LinkStore) add(engine string, l Link) error {
 	return s.update(engine, func(links []Link) ([]Link, error) {
 		switch {
 		case l.From == l.To:
-			return nil, errors.New("同じプロジェクトどうしはつなげません")
+			return nil, errors.New(i18n.T("同じプロジェクトどうしはつなげません", "A project cannot be linked to itself"))
 		case slices.Contains(links, l):
 			return links, nil
 		}
@@ -105,7 +106,7 @@ func (s *LinkStore) add(engine string, l Link) error {
 func (s *LinkStore) remove(engine string, l Link) error {
 	return s.update(engine, func(links []Link) ([]Link, error) {
 		if !slices.Contains(links, l) {
-			return nil, fmt.Errorf("%s と %s はつながっていません", l.From, l.To)
+			return nil, fmt.Errorf(i18n.T("%s と %s はつながっていません", "%s and %s are not linked"), l.From, l.To)
 		}
 		return slices.DeleteFunc(links, func(x Link) bool { return x == l }), nil
 	})
@@ -185,10 +186,10 @@ func Usable(p Project) Need {
 	n := Need{Project: p.Name, Progress: Ready}
 	switch {
 	case !slices.ContainsFunc(p.Services, func(s Service) bool { return hasRegular(s) }):
-		n.Progress, n.Reason = Broken, "コンテナがありません"
+		n.Progress, n.Reason = Broken, i18n.T("コンテナがありません", "it has no containers")
 		return n
 	case isDown(p):
-		n.Progress, n.Reason = Broken, "止まっています"
+		n.Progress, n.Reason = Broken, i18n.T("止まっています", "it is stopped")
 		return n
 	}
 	if c := Checks(p)[0]; c.Progress != Ready { // the worst comes first
@@ -244,7 +245,7 @@ func (p Project) Unmet() []string {
 	var out []string
 	for _, n := range p.Needs {
 		if n.Progress != Ready {
-			out = append(out, fmt.Sprintf("依存先の %s: %s", n.Project, n.Reason))
+			out = append(out, fmt.Sprintf(i18n.T("依存先の %s: %s", "depends on %s: %s"), n.Project, n.Reason))
 		}
 	}
 	return out
@@ -279,7 +280,7 @@ func (m *Manager) Link(ctx context.Context, from, to string) error {
 	}
 	for _, name := range []string{from, to} {
 		if !slices.ContainsFunc(snap.Projects, func(p Project) bool { return p.Name == name }) {
-			return fmt.Errorf("プロジェクト %s がありません。一度起動すると、つなげます", name)
+			return fmt.Errorf(i18n.T("プロジェクト %s がありません。一度起動すると、つなげます", "There is no project %s. Start it once, and you can link it"), name)
 		}
 	}
 	return m.use(ctx, func(c *connection) error { return m.Links.add(c.info.ID, Link{from, to}) })
@@ -306,5 +307,5 @@ func (m *Manager) Project(ctx context.Context, name string) (Project, error) {
 			return p, nil
 		}
 	}
-	return Project{}, fmt.Errorf("プロジェクト %s がありません", strings.TrimSpace(name))
+	return Project{}, fmt.Errorf(i18n.T("プロジェクト %s がありません", "There is no project %s"), strings.TrimSpace(name))
 }

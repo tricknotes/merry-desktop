@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Declared is a service as the Compose files describe it.
@@ -63,7 +65,7 @@ func addAbsent(p *Project, declared []Declared, all []Container) {
 			continue
 		}
 		s := Service{
-			Name: d.Name, Health: Stopped, Reason: "まだ作られていません", Image: d.Image, Absent: true,
+			Name: d.Name, Health: Stopped, Reason: i18n.T("まだ作られていません", "not created yet"), Image: d.Image, Absent: true,
 			Containers: []Container{}, DependsOn: []Dependency{}, Ports: []Port{}, Volumes: []Mount{},
 			Networks: []string{}, Affects: []string{}, BlockedBy: []string{}, ClosedPorts: []int{},
 		}

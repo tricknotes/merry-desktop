@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { call } from "./native";
 
 const listEl = document.querySelector<HTMLUListElement>("#registries")!;
@@ -19,7 +20,7 @@ function render(registries: string[]): void {
       name.textContent = server;
       const login = document.createElement("button");
       login.type = "button";
-      login.textContent = "ログイン";
+      login.textContent = t("ログイン", "Log in");
       login.addEventListener("click", () => {
         selected = server;
         loginServerEl.textContent = server;
@@ -29,7 +30,7 @@ function render(registries: string[]): void {
       });
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "削除";
+      remove.textContent = t("削除", "Remove");
       remove.addEventListener("click", async () => {
         render(await call<string[]>("RemoveRegistry", server));
       });
@@ -52,13 +53,13 @@ addForm.addEventListener("submit", async (event) => {
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  messageEl.textContent = "ログインしています…";
+  messageEl.textContent = t("ログインしています…", "Logging in…");
   try {
     await call("Login", selected, usernameEl.value, passwordEl.value);
-    messageEl.textContent = `${selected} にログインしました`;
+    messageEl.textContent = t(`${selected} にログインしました`, `Logged in to ${selected}`);
     loginForm.hidden = true;
   } catch (error) {
-    messageEl.textContent = `ログインできませんでした: ${String(error)}`;
+    messageEl.textContent = `${t("ログインできませんでした", "Could not log in")}: ${String(error)}`;
   } finally {
     // Never keep the password around in the page.
     passwordEl.value = "";

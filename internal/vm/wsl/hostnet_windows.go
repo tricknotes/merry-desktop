@@ -7,6 +7,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 const internetSettingsKey = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
@@ -19,7 +21,7 @@ func hostProxy() (proxy, noProxy, note string) {
 	}
 	defer k.Close()
 	if pac, _, err := k.GetStringValue("AutoConfigURL"); err == nil && pac != "" {
-		note = "プロキシの自動構成スクリプト(PAC)が設定されていますが、評価できません。必要なら管理者に設定値を確認してください。"
+		note = i18n.T("プロキシの自動構成スクリプト(PAC)が設定されていますが、評価できません。必要なら管理者に設定値を確認してください。", "A proxy auto-config script (PAC) is set, but it cannot be evaluated. Ask your administrator for the values if you need them.")
 	}
 	enabled, _, err := k.GetIntegerValue("ProxyEnable")
 	if err != nil || enabled != 1 {

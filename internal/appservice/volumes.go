@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/core"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // VolumeBackup is a backup file in the backup folder (I-03).
@@ -22,7 +23,7 @@ type VolumeBackup struct {
 
 func (s *Service) backupDir() (string, error) {
 	if s.BackupDir == "" {
-		return "", errors.New("バックアップの保存先がありません")
+		return "", errors.New(i18n.T("バックアップの保存先がありません", "There is no folder for backups"))
 	}
 	return s.BackupDir, nil
 }
@@ -85,7 +86,7 @@ func (s *Service) RestoreVolume(file, volume string) error {
 		return err
 	}
 	if !core.IsBackupFile(file) {
-		return errors.New("バックアップのファイルを選んでください")
+		return errors.New(i18n.T("バックアップのファイルを選んでください", "Choose a backup file"))
 	}
 	return notRunningError(s.Controller.RestoreVolume(context.Background(), filepath.Join(dir, file), volume))
 }

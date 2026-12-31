@@ -1,6 +1,7 @@
 // A shell in a container (F-43).
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../i18n";
 import { api, type Container } from "./api";
 import { message } from "./ui";
 
@@ -79,7 +80,7 @@ function connect(box: HTMLElement, container: string, user: string, ended: (why:
       id = "";
       term.options.disableStdin = true;
       term.options.cursorBlink = false;
-      return ended(out.error || (out.exitCode === -1 ? "コンテナが止まりました" : out.exitCode === 0 ? "シェルが終わりました" : `シェルが終わりました(終了コード ${out.exitCode})`));
+      return ended(out.error || (out.exitCode === -1 ? t("コンテナが止まりました", "The container stopped") : out.exitCode === 0 ? t("シェルが終わりました", "The shell has ended") : t(`シェルが終わりました(終了コード ${out.exitCode})`, `The shell has ended (exit code ${out.exitCode})`)));
     }
   };
   start().catch((e: unknown) => {
@@ -111,21 +112,21 @@ export function Shell({ title, containers, onClose }: { title: string; container
     setRound(round + 1);
   };
   return (
-    <section class="drawer shell" aria-label={`${title} のシェル`}>
+    <section class="drawer shell" aria-label={t(`${title} のシェル`, `Shell in ${title}`)}>
       <header>
-        <h2>{title} のシェル</h2>
+        <h2>{t(`${title} のシェル`, `Shell in ${title}`)}</h2>
         <span class="actions">
           {running.length > 1 && (
-            <select aria-label="コンテナ" value={picked} onChange={(e) => setPicked(e.currentTarget.value)}>
+            <select aria-label={t("コンテナ", "Container")} value={picked} onChange={(e) => setPicked(e.currentTarget.value)}>
               {running.map((c) => (
                 <option value={c.id}>{c.name}</option>
               ))}
             </select>
           )}
-          <label title="イメージで決めたユーザーの代わりに、root でシェルを開き直します">
-            <input type="checkbox" checked={root} onChange={(e) => setRoot(e.currentTarget.checked)} /> root で開く
+          <label title={t("イメージで決めたユーザーの代わりに、root でシェルを開き直します", "Opens the shell again as root instead of the user of the image")}>
+            <input type="checkbox" checked={root} onChange={(e) => setRoot(e.currentTarget.checked)} /> {t("root で開く", "as root")}
           </label>
-          <button type="button" class="close" aria-label="閉じる" title="シェルを終わらせて閉じる" onClick={onClose}>
+          <button type="button" class="close" aria-label={t("閉じる", "Close")} title={t("シェルを終わらせて閉じる", "End the shell and close")} onClick={onClose}>
             ×
           </button>
         </span>
@@ -134,7 +135,7 @@ export function Shell({ title, containers, onClose }: { title: string; container
         <p class="note" role="status">
           {over}{" "}
           <button type="button" disabled={running.length === 0} onClick={again}>
-            開き直す
+            {t("開き直す", "Open again")}
           </button>
         </p>
       )}

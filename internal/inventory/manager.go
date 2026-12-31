@@ -13,6 +13,7 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
 	"github.com/tricknotes/merry-desktop/internal/endpoint"
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/snapshots"
 )
 
@@ -107,7 +108,7 @@ func (m *Manager) Disconnect() {
 }
 
 // ErrNoEngine is returned when no engine answers.
-var ErrNoEngine = errors.New("Docker Engine に接続できません")
+var ErrNoEngine = i18n.Error("Docker Engine に接続できません", "Cannot connect to a Docker Engine")
 
 func (m *Manager) connect(ctx context.Context) (*connection, error) {
 	m.connecting.Lock()
@@ -123,12 +124,12 @@ func (m *Manager) connect(ctx context.Context) (*connection, error) {
 	if preferred != "" {
 		i := slices.IndexFunc(candidates, func(e endpoint.Endpoint) bool { return e.ID == preferred })
 		if i < 0 {
-			return nil, fmt.Errorf("%w: 選んだ接続先(%s)が見つかりません", ErrNoEngine, preferred)
+			return nil, fmt.Errorf(i18n.T("%w: 選んだ接続先(%s)が見つかりません", "%w: the engine you chose (%s) was not found"), ErrNoEngine, preferred)
 		}
 		candidates = candidates[i : i+1]
 	}
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("%w: 接続先が見つかりません", ErrNoEngine)
+		return nil, fmt.Errorf(i18n.T("%w: 接続先が見つかりません", "%w: no engine was found"), ErrNoEngine)
 	}
 	// Ask all at once, and take the first in order that answers.
 	type answer struct {
@@ -166,7 +167,7 @@ func (m *Manager) connect(ctx context.Context) (*connection, error) {
 	defer m.mu.Unlock()
 	if m.preferred != preferred {
 		found.client.Close()
-		return nil, errors.New("接続先が変わりました")
+		return nil, errors.New(i18n.T("接続先が変わりました", "The engine was switched"))
 	}
 	m.current = found
 	m.log().Info("connected", "endpoint", found.endpoint.ID, "version", found.version.Version)
@@ -216,7 +217,7 @@ func (m *Manager) Engine(ctx context.Context) Engine {
 		return Engine{Preferred: preferred, Error: err.Error()}
 	}
 	return Engine{
-		Connected: true, ID: c.info.ID, Endpoint: c.endpoint, Version: c.version.Version, OS: c.info.OperatingSystem,
+		Connected: true, ID: c.info.ID, Endpoint: c.endpoint.Named(), Version: c.version.Version, OS: c.info.OperatingSystem,
 		CPUs: c.info.NCPU, Memory: c.info.MemTotal, Preferred: preferred,
 	}
 }
@@ -475,7 +476,7 @@ func (m *Manager) ProjectItems(ctx context.Context, name string) (Group, error) 
 		return nil
 	})
 	if err == nil && group.Project == "" {
-		err = fmt.Errorf("プロジェクト %s がありません", name)
+		err = fmt.Errorf(i18n.T("プロジェクト %s がありません", "There is no project %s"), name)
 	}
 	return group, err
 }
@@ -540,7 +541,7 @@ func (m *Manager) Remove(ctx context.Context, items []Removal, progress func(don
 			res := Removed{Kind: r.Kind, ID: r.ID, Name: r.Name}
 			var err error
 			if ok, known := stillGone[r.Gone]; r.Gone != "" && known && !ok {
-				err = errors.New("プロジェクトのフォルダが見つかったので、消しませんでした")
+				err = errors.New(i18n.T("プロジェクトのフォルダが見つかったので、消しませんでした", "It was not removed, because the folder of the project was found"))
 			} else {
 				res.Freed, err = removeOne(ctx, c.client, r)
 			}
@@ -577,7 +578,7 @@ func removeOne(ctx context.Context, c *dockerapi.Client, r Removal) (int64, erro
 	case KindBuildCache:
 		return c.PruneBuildCache(ctx)
 	default:
-		return 0, fmt.Errorf("消せない種類です: %s", r.Kind)
+		return 0, fmt.Errorf(i18n.T("消せない種類です: %s", "This kind cannot be removed: %s"), r.Kind)
 	}
 	if dockerapi.IsNotFound(err) {
 		return 0, nil // already gone
@@ -607,7 +608,7 @@ func removeImage(ctx context.Context, c *dockerapi.Client, id string) error {
 
 func explain(err error) string {
 	if dockerapi.IsConflict(err) {
-		return "使われているので、消しませんでした(" + err.Error() + ")"
+		return i18n.T("使われているので、消しませんでした(", "It was not removed, because it is in use (") + err.Error() + ")"
 	}
 	return err.Error()
 }

@@ -1,5 +1,6 @@
 // One project: the picture, its logs and a table (F-32, F-33).
 import { useEffect, useState } from "preact/hooks";
+import { count, list, t } from "../i18n";
 import { api, type Action, type Holder, type Project, type Service, type Snapshot } from "./api";
 import { ago, bytes, known, publicPorts, unmet, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
@@ -16,18 +17,18 @@ import { go } from "./route";
 
 type Tab = "graph" | "logs" | "table" | "builds" | "data" | "env";
 const TABS: [Tab, string][] = [
-  ["graph", "図"],
-  ["logs", "ログ"],
-  ["table", "表"],
-  ["builds", "ビルド"],
-  ["data", "データ"],
-  ["env", "環境変数"],
+  ["graph", t("図", "Graph")],
+  ["logs", t("ログ", "Logs")],
+  ["table", t("表", "Table")],
+  ["builds", t("ビルド", "Builds")],
+  ["data", t("データ", "Data")],
+  ["env", t("環境変数", "Variables")],
 ];
 
 const CONDITION: Record<string, string> = {
-  service_started: "起動したら",
-  service_healthy: "正常になったら",
-  service_completed_successfully: "完了したら",
+  service_started: t("起動したら", "when it has started"),
+  service_healthy: t("正常になったら", "when it is healthy"),
+  service_completed_successfully: t("完了したら", "when it has finished"),
 };
 
 export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string; tab: string }) {
@@ -47,10 +48,10 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   useUsage(project);
   if (!project) {
     return (
-      <Empty title={`${name} はありません`}>
-        <p>コンテナもボリュームも残っていません。</p>
+      <Empty title={t(`${name} はありません`, `There is no ${name}`)}>
+        <p>{t("コンテナもボリュームも残っていません。", "No containers or volumes are left.")}</p>
         <p>
-          <a href="#/">プロジェクトの一覧へ</a>
+          <a href="#/">{t("プロジェクトの一覧へ", "Go to the projects")}</a>
         </p>
       </Empty>
     );
@@ -75,7 +76,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
       <header class="top">
         <div>
           <a class="back" href="#/">
-            プロジェクト
+            {t("プロジェクト", "Projects")}
           </a>
           <h1>
             {name} <State health={project.health} />
@@ -85,29 +86,29 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
         {containers.length > 0 && (
           <div class="actions">
             <button type="button" disabled={busy} onClick={() => act("start")}>
-              起動
+              {t("起動", "Start")}
             </button>
             <button type="button" disabled={busy || !active} onClick={() => act("stop")}>
-              停止
+              {t("停止", "Stop")}
             </button>
             <button type="button" disabled={busy || !active} onClick={() => act("restart")}>
-              再起動
+              {t("再起動", "Restart")}
             </button>
             <button type="button" disabled={busy} onClick={() => setRemoving(true)}>
-              かたづける…
+              {t("かたづける…", "Clean up…")}
             </button>
           </div>
         )}
       </header>
       {removing && <RemoveProjectDialog name={name} onClose={() => setRemoving(false)} />}
-      {rebuilding && <Spinner>{rebuilding} を作り直しています。ビルドの間は、いまのコンテナが動き続けます…</Spinner>}
+      {rebuilding && <Spinner>{t(`${rebuilding} を作り直しています。ビルドの間は、いまのコンテナが動き続けます…`, `Rebuilding ${rebuilding}. The current containers keep running during the build…`)}</Spinner>}
       {error && !(buildFailure && current === "builds") && (
         <p class="error" role="alert">
           {buildFailure ? buildFailure[0] : error}
           {buildFailure && (
             <>
               {" "}
-              <a href={`#/project/${encodeURIComponent(name)}/builds`}>失敗した行と出力を見る</a>
+              <a href={`#/project/${encodeURIComponent(name)}/builds`}>{t("失敗した行と出力を見る", "See the failed line and the output")}</a>
             </>
           )}
         </p>
@@ -117,32 +118,32 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
       <Problems project={project} onSelect={(s) => (go(`#/project/${encodeURIComponent(name)}`), setSelected(`s:${s}`))} />
       {missing.length > 0 && current !== "env" && containers.length > 0 && (
         <p class="note">
-          値のない環境変数があります: {missing.join("、")}{" "}
-          <a href={`#/project/${encodeURIComponent(name)}/env`}>値の取り出し方を決める</a>
+          {t("値のない環境変数があります", "Environment variables without a value")}: {list(missing)}{" "}
+          <a href={`#/project/${encodeURIComponent(name)}/env`}>{t("値の取り出し方を決める", "Set where the values come from")}</a>
         </p>
       )}
       {current !== "table" &&
         growing(containers).map((text) => (
           <p class="note">
-            {text} <a href={`#/project/${encodeURIComponent(name)}/table`}>推移を見る</a>
+            {text} <a href={`#/project/${encodeURIComponent(name)}/table`}>{t("推移を見る", "See the chart")}</a>
           </p>
         ))}
       {containers.length === 0 ? (
-        <Empty title="コンテナがありません">
+        <Empty title={t("コンテナがありません", "There are no containers")}>
           <p>
             {project.volumes.length > 0
-              ? `ボリュームが ${project.volumes.length} 個残っています。使わないものは、かたづけで消せます。`
-              : "ネットワークだけが残っています。"}
+              ? t(`ボリュームが ${project.volumes.length} 個残っています。使わないものは、かたづけで消せます。`, `${count(project.volumes.length, "volume")} left. You can remove unused ones under Clean up.`)
+              : t("ネットワークだけが残っています。", "Only networks are left.")}
           </p>
           <p>
             <a class="button" href="#/cleanup">
-              かたづけを開く
+              {t("かたづけを開く", "Open Clean up")}
             </a>
           </p>
         </Empty>
       ) : (
         <>
-          <nav class="tabs" aria-label="表示">
+          <nav class="tabs" aria-label={t("表示", "View")}>
             {TABS.map(([t, label]) => (
               <a href={`#/project/${encodeURIComponent(name)}/${t}`} aria-current={t === current ? "page" : undefined}>
                 {label}
@@ -175,23 +176,27 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
 function Needs({ project, active, busy, run }: { project: Project; active: boolean; busy: boolean; run: (f: () => Promise<unknown>) => Promise<void> }) {
   if (project.needs.length + project.neededBy.length === 0) return null;
   const link = (name: string) => <a href={`#/project/${encodeURIComponent(name)}`}>{name}</a>;
-  const list = (names: string[]) => names.map((n, i) => [i > 0 && "、", link(n)]);
+  const links = (names: string[]) => names.map((n, i) => [i > 0 && t("、", ", "), link(n)]);
   const down = unmet(project);
   return (
-    <section class={down.length > 0 ? "note needs" : "needs"} aria-label="つながっているプロジェクト">
+    <section class={down.length > 0 ? "note needs" : "needs"} aria-label={t("つながっているプロジェクト", "Linked projects")}>
       {down.map((n) => (
         <span>
-          <b>依存先の {link(n.project)}</b> {n.reason}
+          <b>
+            {t("依存先の", "Depends on")} {link(n.project)}
+            {t("", ":")}
+          </b>{" "}
+          {n.reason}
         </span>
       ))}
       {down.length > 0 && (
         <button type="button" disabled={busy} onClick={() => void run(() => api.startWithNeeds(project.name))}>
-          {busy ? "実行中…" : active ? "依存先を起動" : "依存先から順に起動"}
+          {busy ? t("実行中…", "Working…") : active ? t("依存先を起動", "Start what it depends on") : t("依存先から順に起動", "Start it and what it depends on")}
         </button>
       )}
-      {down.length === 0 && project.needs.length > 0 && <span>使っているプロジェクト: {list(project.needs.map((n) => n.project))}</span>}
-      {project.neededBy.length > 0 && <span>このプロジェクトを使うもの: {list(project.neededBy)}</span>}
-      <a href="#/workspaces">つながりを見る</a>
+      {down.length === 0 && project.needs.length > 0 && <span>{t("使っているプロジェクト", "Uses")}: {links(project.needs.map((n) => n.project))}</span>}
+      {project.neededBy.length > 0 && <span>{t("このプロジェクトを使うもの", "Used by")}: {links(project.neededBy)}</span>}
+      <a href="#/workspaces">{t("つながりを見る", "See the links")}</a>
     </section>
   );
 }
@@ -201,7 +206,7 @@ function Conflicts({ project, busy, run }: { project: Project; busy: boolean; ru
   const found = project.services.filter((s) => s.conflict && (s.health === "failed" || s.absent));
   // One button frees everything: a second one would find the next conflict.
   const holders = new Map(found.flatMap((s) => (s.conflict?.port && s.conflict.holder ? [[s.conflict.holder.id, s.conflict.holder] as const] : [])));
-  const label = (h: Holder) => (h.project ? `${h.project} の ${h.service}` : h.name);
+  const label = (h: Holder) => (h.project ? t(`${h.project} の ${h.service}`, `${h.service} of ${h.project}`) : h.name);
   const names = [...new Set([...holders.values()].map(label))];
   const free = async () => {
     for (const id of holders.keys()) await api.actOnContainer(id, "stop");
@@ -209,24 +214,24 @@ function Conflicts({ project, busy, run }: { project: Project; busy: boolean; ru
   };
   if (found.length === 0) return null;
   return (
-    <section class="note conflicts" aria-label="ぶつかっているもの">
+    <section class="note conflicts" aria-label={t("ぶつかっているもの", "Conflicts")}>
       <ul>
         {found.map((s) => (
           <li>
-            <b>{s.name}</b> {s.reason}
+            <b>{t(s.name, `${s.name}:`)}</b> {s.reason}
             {s.conflict?.holder?.project && (
               <>
                 {" "}
-                <a href={`#/project/${encodeURIComponent(s.conflict.holder.project)}`}>{s.conflict.holder.project} を開く</a>
+                <a href={`#/project/${encodeURIComponent(s.conflict.holder.project)}`}>{t(`${s.conflict.holder.project} を開く`, `Open ${s.conflict.holder.project}`)}</a>
               </>
             )}
-            {s.conflict?.name && <small>名前を空けるには、そのコンテナを削除するか、Compose ファイルの container_name を変えます。</small>}
+            {s.conflict?.name && <small>{t("名前を空けるには、そのコンテナを削除するか、Compose ファイルの container_name を変えます。", "To free the name, remove that container or change container_name in the Compose file.")}</small>}
           </li>
         ))}
       </ul>
       {holders.size > 0 && (
         <button type="button" disabled={busy} onClick={() => void run(free)}>
-          {busy ? "実行中…" : `${names.join("、")} を止めて、${project.name} を起動`}
+          {busy ? t("実行中…", "Working…") : t(`${list(names)} を止めて、${project.name} を起動`, `Stop ${list(names)} and start ${project.name}`)}
         </button>
       )}
     </section>
@@ -240,16 +245,16 @@ function Problems({ project, onSelect }: { project: Project; onSelect: (service:
   // A cause first: services that fail because of another one come after it.
   failed.sort((a, b) => a.blockedBy.length - b.blockedBy.length);
   return (
-    <section class="problems" aria-label="問題">
+    <section class="problems" aria-label={t("問題", "Problems")}>
       {failed.map((s) => {
         const output = s.containers.find((c) => c.output)?.output;
         return (
           <button type="button" onClick={() => onSelect(s.name)}>
             <StateMark health={s.health} />
             <span>
-              <b>{s.name}</b> {s.reason}
+              <b>{t(s.name, `${s.name}:`)}</b> {s.reason}
               {output && <code>{output.split("\n").at(-1)}</code>}
-              {s.affects.length > 0 && <small>影響: {s.affects.join("、")}</small>}
+              {s.affects.length > 0 && <small>{t("影響", "Affects")}: {list(s.affects)}</small>}
             </span>
           </button>
         );
@@ -284,7 +289,7 @@ function ServicePanel(props: {
     <aside class="panel" aria-label={s.name}>
       <header>
         <h2>{s.name}</h2>
-        <button type="button" class="close" aria-label="閉じる" onClick={props.onClose}>
+        <button type="button" class="close" aria-label={t("閉じる", "Close")} onClick={props.onClose}>
           ×
         </button>
       </header>
@@ -293,15 +298,15 @@ function ServicePanel(props: {
       </p>
       {s.closedPorts.length > 0 && (
         <p>
-          <button type="button" class="link" disabled={busy} title="ポートを使わなくなったサービスのとき" onClick={() => void api.forgetPorts(props.project.name, s.name)}>
-            これでよい(ポートを待たない)
+          <button type="button" class="link" disabled={busy} title={t("ポートを使わなくなったサービスのとき", "For a service that no longer uses the ports")} onClick={() => void api.forgetPorts(props.project.name, s.name)}>
+            {t("これでよい(ポートを待たない)", "This is fine (do not wait for the ports)")}
           </button>
         </p>
       )}
       {output && <pre>{output}</pre>}
       {s.blockedBy.length > 0 && (
         <p class="note">
-          依存先に問題があります:{" "}
+          {t("依存先に問題があります", "There is a problem with what it depends on")}:{" "}
           {s.blockedBy.map((b) => (
             <button type="button" class="link" onClick={() => props.onSelect(b)}>
               {b}
@@ -311,47 +316,47 @@ function ServicePanel(props: {
       )}
       <div class="actions">
         <button type="button" disabled={busy || active} onClick={() => act("start", [s.name])}>
-          起動
+          {t("起動", "Start")}
         </button>
         <button type="button" disabled={busy || !active} onClick={() => act("stop", [s.name])}>
-          停止
+          {t("停止", "Stop")}
         </button>
         <button type="button" disabled={busy || !active} onClick={() => act("restart", [s.name])}>
-          再起動
+          {t("再起動", "Restart")}
         </button>
         <button
           type="button"
           disabled={busy}
-          title="イメージをビルドし直し(ビルドの設定があるとき)、このサービスのコンテナだけを入れ替えます。環境変数と Compose ファイルの変更も反映します"
+          title={t("イメージをビルドし直し(ビルドの設定があるとき)、このサービスのコンテナだけを入れ替えます。環境変数と Compose ファイルの変更も反映します", "Builds the image again (if the service has a build) and replaces only the containers of this service. Changes to environment variables and the Compose file apply too")}
           onClick={() => void props.rebuild(s.name, freshVolumes)}
         >
-          作り直す
+          {t("作り直す", "Rebuild")}
         </button>
         <button type="button" disabled={!s.containers.some((c) => c.state === "running")} onClick={() => props.openShell(s.name)}>
-          シェル
+          {t("シェル", "Shell")}
         </button>
         <button type="button" aria-pressed={showLogs} onClick={() => setShowLogs(!showLogs)}>
-          ログ
+          {t("ログ", "Logs")}
         </button>
       </div>
       {anonymous.length > 0 && (
         <label class="choice">
           <input type="checkbox" checked={freshVolumes} disabled={busy} onChange={(e) => setFreshVolumes(e.currentTarget.checked)} />
           <span>
-            作り直すとき、{anonymous.map((m) => m.target).join("、")} も新しくする
-            <small>匿名ボリュームです。いまの中身は引き継がず、古いものは「かたづけ」に出ます</small>
+            {t(`作り直すとき、${list(anonymous.map((m) => m.target))} も新しくする`, `Also start with a new ${list(anonymous.map((m) => m.target))} when rebuilding`)}
+            <small>{t("匿名ボリュームです。いまの中身は引き継がず、古いものは「かたづけ」に出ます", "Anonymous volumes. Their content is not carried over, and the old ones show up under Clean up")}</small>
           </span>
         </label>
       )}
       {showLogs && <Logs containers={s.containers} />}
       <dl>
-        <dt>イメージ</dt>
+        <dt>{t("イメージ", "Image")}</dt>
         <dd>
           <code>{shortImage(s.image)}</code>
         </dd>
         {publicPorts(s.ports).length > 0 && (
           <>
-            <dt>公開ポート</dt>
+            <dt>{t("公開ポート", "Published ports")}</dt>
             <dd>
               <Ports ports={s.ports} />
             </dd>
@@ -359,13 +364,13 @@ function ServicePanel(props: {
         )}
         {s.hostNetwork && (
           <>
-            <dt>ネットワーク</dt>
-            <dd>ホストのネットワークをそのまま使います(公開ポートは表示できません)</dd>
+            <dt>{t("ネットワーク", "Network")}</dt>
+            <dd>{t("ホストのネットワークをそのまま使います(公開ポートは表示できません)", "Uses the network of the host directly (published ports cannot be shown)")}</dd>
           </>
         )}
         {s.dependsOn.length > 0 && (
           <>
-            <dt>依存先</dt>
+            <dt>{t("依存先", "Depends on")}</dt>
             <dd>
               <ul>
                 {s.dependsOn.map((d) => (
@@ -374,7 +379,7 @@ function ServicePanel(props: {
                     <button type="button" class="link" onClick={() => props.onSelect(d.service)}>
                       {d.service}
                     </button>{" "}
-                    <small>{d.missing ? "まだ作られていません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
+                    <small>{d.missing ? t("まだ作られていません", "not created yet") : t(`${CONDITION[d.condition] ?? d.condition}起動`, `starts ${CONDITION[d.condition] ?? d.condition}`)}</small>
                   </li>
                 ))}
               </ul>
@@ -383,13 +388,13 @@ function ServicePanel(props: {
         )}
         {s.affects.length > 0 && (
           <>
-            <dt>これに依存するもの</dt>
-            <dd>{s.affects.join("、")}</dd>
+            <dt>{t("これに依存するもの", "Needed by")}</dt>
+            <dd>{list(s.affects)}</dd>
           </>
         )}
         {s.volumes.length > 0 && (
           <>
-            <dt>データとファイル</dt>
+            <dt>{t("データとファイル", "Data and files")}</dt>
             <dd>
               <ul>
                 {s.volumes.map((m) => {
@@ -398,8 +403,8 @@ function ServicePanel(props: {
                     <li>
                       <code>{m.target}</code>{" "}
                       <small title={m.source}>
-                        ← {m.type === "volume" ? (v?.anonymous ? "匿名ボリューム" : `ボリューム ${v?.short ?? m.name}`) : m.type === "bind" ? shortDir(m.source) : m.type}
-                        {m.readOnly && "(読み取り専用)"}
+                        ← {m.type === "volume" ? (v?.anonymous ? t("匿名ボリューム", "anonymous volume") : t(`ボリューム ${v?.short ?? m.name}`, `volume ${v?.short ?? m.name}`)) : m.type === "bind" ? shortDir(m.source) : m.type}
+                        {m.readOnly && t("(読み取り専用)", " (read-only)")}
                       </small>
                     </li>
                   );
@@ -408,7 +413,7 @@ function ServicePanel(props: {
             </dd>
           </>
         )}
-        <dt>コンテナ</dt>
+        <dt>{t("コンテナ", "Containers")}</dt>
         <dd>
           <ul>
             {s.containers.map((c) => (
@@ -418,7 +423,7 @@ function ServicePanel(props: {
                 <br />
                 <small>
                   {c.status}
-                  {c.restarts > 0 && `、再起動 ${c.restarts} 回`}
+                  {c.restarts > 0 && t(`、再起動 ${c.restarts} 回`, `, ${count(c.restarts, "restart")}`)}
                 </small>
               </li>
             ))}
@@ -438,22 +443,22 @@ function AbsentPanel({ project, service: s, onSelect, onClose }: { project: Proj
     <aside class="panel" aria-label={s.name}>
       <header>
         <h2>{s.name}</h2>
-        <button type="button" class="close" aria-label="閉じる" onClick={onClose}>
+        <button type="button" class="close" aria-label={t("閉じる", "Close")} onClick={onClose}>
           ×
         </button>
       </header>
       {s.conflict && <p class="note">{s.reason}</p>}
-      <p>Compose ファイルにありますが、コンテナはまだ作られていません。作るには、ターミナルで次を実行します。</p>
+      <p>{t("Compose ファイルにありますが、コンテナはまだ作られていません。作るには、ターミナルで次を実行します。", "It is in the Compose file, but has no container yet. To create one, run this in a terminal.")}</p>
       <pre class="command">{command}</pre>
       <div class="actions">
         <button type="button" onClick={() => void navigator.clipboard.writeText(command).then(() => setCopied(true), () => {})}>
-          {copied ? "コピーしました" : "コピー"}
+          {copied ? t("コピーしました", "Copied") : t("コピー", "Copy")}
         </button>
       </div>
       <dl>
         {s.image && (
           <>
-            <dt>イメージ</dt>
+            <dt>{t("イメージ", "Image")}</dt>
             <dd>
               <code>{shortImage(s.image)}</code>
             </dd>
@@ -461,7 +466,7 @@ function AbsentPanel({ project, service: s, onSelect, onClose }: { project: Proj
         )}
         {s.dependsOn.length > 0 && (
           <>
-            <dt>依存先</dt>
+            <dt>{t("依存先", "Depends on")}</dt>
             <dd>
               <ul>
                 {s.dependsOn.map((d) => (
@@ -469,7 +474,7 @@ function AbsentPanel({ project, service: s, onSelect, onClose }: { project: Proj
                     <button type="button" class="link" onClick={() => onSelect(d.service)}>
                       {d.service}
                     </button>{" "}
-                    <small>{d.missing ? "まだ作られていません" : `${CONDITION[d.condition] ?? d.condition}起動`}</small>
+                    <small>{d.missing ? t("まだ作られていません", "not created yet") : t(`${CONDITION[d.condition] ?? d.condition}起動`, `starts ${CONDITION[d.condition] ?? d.condition}`)}</small>
                   </li>
                 ))}
               </ul>
@@ -486,23 +491,23 @@ function VolumePanel({ snap, name, onClose }: { snap: Snapshot; name: string; on
   return (
     <aside class="panel" aria-label={name}>
       <header>
-        <h2>{v?.anonymous ? "匿名ボリューム" : (v?.short ?? name)}</h2>
-        <button type="button" class="close" aria-label="閉じる" onClick={onClose}>
+        <h2>{v?.anonymous ? t("匿名ボリューム", "anonymous volume") : (v?.short ?? name)}</h2>
+        <button type="button" class="close" aria-label={t("閉じる", "Close")} onClick={onClose}>
           ×
         </button>
       </header>
       <dl>
-        <dt>名前</dt>
+        <dt>{t("名前", "Name")}</dt>
         <dd>
           <code>{name}</code>
         </dd>
-        <dt>使っているコンテナ</dt>
+        <dt>{t("使っているコンテナ", "Used by")}</dt>
         <dd>
           <ul>{v?.usedBy.map((c) => <li>{c}</li>)}</ul>
         </dd>
         {v && known(v.created) && (
           <>
-            <dt>作成</dt>
+            <dt>{t("作成", "Created")}</dt>
             <dd>{ago(v.created)}</dd>
           </>
         )}
@@ -531,12 +536,12 @@ function Table({ project }: { project: Project }) {
         <table class="list">
           <thead>
             <tr>
-              <th>サービス</th>
-              <th>状態</th>
-              <th>イメージ</th>
-              <th>ポート</th>
+              <th>{t("サービス", "Service")}</th>
+              <th>{t("状態", "State")}</th>
+              <th>{t("イメージ", "Image")}</th>
+              <th>{t("ポート", "Ports")}</th>
               <th class="num">CPU</th>
-              <th class="num">メモリ</th>
+              <th class="num">{t("メモリ", "Memory")}</th>
             </tr>
           </thead>
           <tbody>
@@ -545,7 +550,7 @@ function Table({ project }: { project: Project }) {
                 <tr class={s.name === picked ? "picked" : undefined}>
                   <td>
                     {i === 0 && (
-                      <button type="button" class="link" aria-pressed={s.name === picked} title="推移を見る" onClick={() => setPicked(s.name)}>
+                      <button type="button" class="link" aria-pressed={s.name === picked} title={t("推移を見る", "See the chart")} onClick={() => setPicked(s.name)}>
                         <b>{s.name}</b>
                       </button>
                     )}
@@ -573,7 +578,7 @@ function Table({ project }: { project: Project }) {
           {running.length > 1 && total.mem > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={4}>合計(CPU は 100% が 1 コア分)</td>
+                <td colSpan={4}>{t("合計(CPU は 100% が 1 コア分)", "Total (100% CPU is one core)")}</td>
                 <td class="num">{total.cpu.toFixed(1)}%</td>
                 <td class="num">{bytes(total.mem)}</td>
               </tr>

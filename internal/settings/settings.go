@@ -38,6 +38,8 @@ type Settings struct {
 	IdleStopMinutes *int `json:"idleStopMinutes,omitempty"`
 	// Endpoint is the engine the user picked (F-30), "" for automatic.
 	Endpoint string `json:"endpoint,omitempty"`
+	// Language is "ja" or "en" (F-47), "" to follow the computer.
+	Language string `json:"language,omitempty"`
 }
 
 // DefaultIdleStopMinutes is the idle time when the user has not chosen one.

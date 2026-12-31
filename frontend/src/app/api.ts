@@ -277,6 +277,8 @@ export interface BuildStep {
 
 export const api = {
   app: () => call<App>("App"),
+  language: () => call<{ current: string; chosen: string }>("Language"),
+  setLanguage: (chosen: string) => call<void>("SetLanguage", chosen),
   engine: () => call<Engine>("Engine"),
   endpoints: () => call<Endpoint[]>("Endpoints"),
   selectEndpoint: (id: string) => call<Engine>("SelectEndpoint", id),

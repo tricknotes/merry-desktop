@@ -1,29 +1,33 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>セットアップ</title>
+    <title>Merry Desktop</title>
   </head>
-  <body>
+  <body hidden>
     <main>
-      <h1>セットアップ</h1>
-      <p class="hint">WSL2 の確認から hello-world の実行まで、順に進めます。初回は数分かかります。</p>
+      <h1><span lang="ja">セットアップ</span><span lang="en">Setup</span></h1>
+      <p class="hint"><span lang="ja">WSL2 の確認から hello-world の実行まで、順に進めます。初回は数分かかります。</span><span lang="en">Goes from checking WSL2 to running hello-world, step by step. The first time takes a few minutes.</span></p>
       <ol id="steps" class="steps">
-        <li data-step="check"><span class="mark"></span>WSL2 の確認<p class="detail"></p></li>
-        <li data-step="network"><span class="mark"></span>プロキシと証明書<p class="detail"></p></li>
-        <li data-step="create"><span class="mark"></span>VM の作成<p class="detail"></p></li>
-        <li data-step="start"><span class="mark"></span>VM の起動<p class="detail"></p></li>
-        <li data-step="verify"><span class="mark"></span>動作確認(hello-world)<p class="detail"></p></li>
-        <li data-step="cli"><span class="mark"></span>ターミナルの設定(docker CLI)<p class="detail"></p></li>
+        <li data-step="check"><span class="mark"></span><span lang="ja">WSL2 の確認</span><span lang="en">Check WSL2</span><p class="detail"></p></li>
+        <li data-step="network"><span class="mark"></span><span lang="ja">プロキシと証明書</span><span lang="en">Proxy and certificates</span><p class="detail"></p></li>
+        <li data-step="create"><span class="mark"></span><span lang="ja">VM の作成</span><span lang="en">Create the VM</span><p class="detail"></p></li>
+        <li data-step="start"><span class="mark"></span><span lang="ja">VM の起動</span><span lang="en">Start the VM</span><p class="detail"></p></li>
+        <li data-step="verify"><span class="mark"></span><span lang="ja">動作確認(hello-world)</span><span lang="en">Check that it works (hello-world)</span><p class="detail"></p></li>
+        <li data-step="cli"><span class="mark"></span><span lang="ja">ターミナルの設定(docker CLI)</span><span lang="en">Set up terminals (docker CLI)</span><p class="detail"></p></li>
       </ol>
-      <button id="run" type="button">開始</button>
+      <button id="run" type="button"><span lang="ja">開始</span><span lang="en">Start</span></button>
       <p id="result" role="status"></p>
 
-      <h2>VM の作り直し</h2>
-      <p class="hint">VM がおかしくなったときに、削除してから最初から作り直します。<strong>VM の中のイメージ、コンテナ、ボリュームはすべて消えます。</strong>リソースの設定とレジストリの一覧は残ります。</p>
-      <button id="recreate" type="button" class="danger">VM を作り直す</button>
+      <h2><span lang="ja">VM の作り直し</span><span lang="en">Create the VM again</span></h2>
+      <p class="hint" lang="ja">VM がおかしくなったときに、削除してから最初から作り直します。<strong>VM の中のイメージ、コンテナ、ボリュームはすべて消えます。</strong>リソースの設定とレジストリの一覧は残ります。</p>
+      <p class="hint" lang="en">If something is wrong with the VM, delete it and create it from scratch. <strong>All images, containers and volumes in the VM are lost.</strong> The resource settings and the list of registries stay.</p>
+      <button id="recreate" type="button" class="danger"><span lang="ja">VM を作り直す</span><span lang="en">Delete and create the VM</span></button>
     </main>
-    <script type="module" src="/src/setup.ts"></script>
+    <script type="module">
+      import { boot } from "/src/boot.ts";
+      void boot(() => import("/src/setup.ts"));
+    </script>
   </body>
 </html>

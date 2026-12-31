@@ -10,6 +10,8 @@ import (
 	"net/http/httputil"
 	"regexp"
 	"strconv"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // containerCreate matches POST [/v1.xx]/containers/create.
@@ -34,6 +36,8 @@ type Options struct {
 	// WarnSlowBinds adds a warning to the create response for bind mounts
 	// from a Windows drive (I-09).
 	WarnSlowBinds bool
+	// Language, if set, returns the language of these warnings.
+	Language func(ctx context.Context) i18n.Lang
 	// CheckPorts, if set, returns warnings for published host ports that are
 	// already taken on the host (F-22). The container is still created.
 	CheckPorts func(ctx context.Context, ports []PortRequest) []string
@@ -89,7 +93,12 @@ func NewProxyWith(socketPath string, opts Options, log *slog.Logger) http.Handle
 			}
 			var warnings []string
 			if opts.WarnSlowBinds {
-				warnings = SlowBindWarnings(body, translate)
+				warnings = SlowBindWarnings(body, translate, func() i18n.Lang {
+					if opts.Language == nil {
+						return i18n.Current()
+					}
+					return opts.Language(r.In.Context())
+				})
 			}
 			if opts.CheckPorts != nil {
 				if ports := PublishedPorts(body); len(ports) > 0 {

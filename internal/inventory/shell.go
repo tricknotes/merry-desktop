@@ -3,12 +3,12 @@ package inventory
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/dockerapi"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Shell is a shell in a container, with a terminal (F-43).
@@ -50,11 +50,11 @@ const (
 // ShellCommand starts bash, or sh in an image without it.
 var ShellCommand = []string{"sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash; exec sh"}
 
-// NoShell is what to say about images without a shell, as distroless ones.
-const NoShell = "このイメージにはシェル(sh)が入っていないので、開けません"
+// ErrNoShell is what to say about images without a shell, as distroless ones.
+var ErrNoShell = i18n.Error("このイメージにはシェル(sh)が入っていないので、開けません", "This image has no shell (sh), so it cannot be opened")
 
 // ErrShellEnded is returned for a shell that is not open any more.
-var ErrShellEnded = errors.New("シェルは終わっています")
+var ErrShellEnded = i18n.Error("シェルは終わっています", "The shell has ended")
 
 // OpenShell opens a shell in a running container. user "" is the user of the
 // container.
@@ -68,7 +68,7 @@ func (m *Manager) OpenShell(ctx context.Context, container, user string, cols, r
 			return err
 		}
 		if d.State.Status != "running" {
-			return &dockerapi.Error{Message: "コンテナが動いていないので、シェルを開けません"}
+			return &dockerapi.Error{Message: i18n.T("コンテナが動いていないので、シェルを開けません", "The container is not running, so a shell cannot be opened")}
 		}
 		s.exec, err = c.client.Exec(ctx, container, dockerapi.ExecOptions{
 			Cmd: ShellCommand, Env: []string{"TERM=xterm-256color", s.mark}, User: user, Cols: cols, Rows: rows,
@@ -114,7 +114,7 @@ func (s *Shell) pump() {
 	if said := string(s.output); s.held && (code == 126 || code == 127) {
 		s.output, s.failed = nil, strings.TrimSpace(said)
 		if strings.Contains(said, "not found") || strings.Contains(said, "no such file") {
-			s.failed = NoShell
+			s.failed = ErrNoShell.Error()
 		}
 	}
 	s.change.Broadcast()

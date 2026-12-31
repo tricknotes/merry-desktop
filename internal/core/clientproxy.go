@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -13,12 +14,12 @@ import (
 // plain text.
 func ClientProxyFor(n vm.Network) (vm.ClientProxy, error) {
 	if n.ProxyURL == "" {
-		return vm.ClientProxy{}, errors.New("プロキシが設定されていません")
+		return vm.ClientProxy{}, errors.New(i18n.T("プロキシが設定されていません", "No proxy is set"))
 	}
 	if u, err := url.Parse(n.ProxyURL); err != nil {
-		return vm.ClientProxy{}, errors.New("プロキシの URL が正しくありません")
+		return vm.ClientProxy{}, errors.New(i18n.T("プロキシの URL が正しくありません", "The URL of the proxy is not valid"))
 	} else if u.User != nil {
-		return vm.ClientProxy{}, errors.New("認証情報つきのプロキシは、平文の設定ファイルに書けないため設定しません")
+		return vm.ClientProxy{}, errors.New(i18n.T("認証情報つきのプロキシは、平文の設定ファイルに書けないため設定しません", "A proxy with credentials is not set, because the settings file is plain text"))
 	}
 	return vm.ClientProxy{HTTPProxy: n.ProxyURL, HTTPSProxy: n.ProxyURL, NoProxy: n.NoProxy}, nil
 }

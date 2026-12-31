@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { bridge } from "./bridge";
 import { showDevNav, showNotices } from "./native";
 import { initBuildProxy } from "./buildproxy";
@@ -14,10 +15,10 @@ import "./style.css";
 import "./chart.css";
 
 const STATUS_LABELS: Record<VmStatus, string> = {
-  stopped: "停止中",
-  starting: "起動中",
-  running: "稼働中",
-  error: "異常",
+  stopped: t("停止中", "Stopped"),
+  starting: t("起動中", "Starting"),
+  running: t("稼働中", "Running"),
+  error: t("異常", "Error"),
 };
 
 const statusEl = document.querySelector<HTMLSpanElement>("#status")!;
@@ -34,7 +35,7 @@ const restartEl = document.querySelector<HTMLButtonElement>("#restart")!;
 function show(snapshot: Snapshot): void {
   statusEl.dataset.status = snapshot.status;
   statusEl.textContent =
-    snapshot.status === "running" && snapshot.sleeping ? "休止中(docker コマンドで再開)" : STATUS_LABELS[snapshot.status];
+    snapshot.status === "running" && snapshot.sleeping ? t("休止中(docker コマンドで再開)", "Sleeping (any docker command wakes it)") : STATUS_LABELS[snapshot.status];
   detailEl.textContent = snapshot.message;
   // Same rules as the tray menu.
   const s = snapshot.status;
@@ -53,6 +54,8 @@ for (const [el, op] of [
     op().catch((error) => (detailEl.textContent = String(error)));
   });
 }
+
+for (const el of [cpusEl, memoryEl, diskEl]) el.placeholder = t("既定", "default");
 
 /** An empty field means "default", sent as 0. */
 const valueOf = (el: HTMLInputElement): number => (el.value.trim() === "" ? 0 : Number(el.value));
@@ -77,27 +80,35 @@ form.addEventListener("submit", async (event) => {
     let restartNow = false;
     if (plan.restartHost) {
       const ok = window.confirm(
-        "CPU数とメモリは WSL 全体の設定(.wslconfig)です。ほかの WSL ディストリにも反映されます。\n" +
-          "元の .wslconfig はバックアップしてから書き換えます。保存しますか?",
+        t(
+          "CPU数とメモリは WSL 全体の設定(.wslconfig)です。ほかの WSL ディストリにも反映されます。\n元の .wslconfig はバックアップしてから書き換えます。保存しますか?",
+          "CPUs and memory are settings of WSL as a whole (.wslconfig). They also apply to your other WSL distros.\nThe current .wslconfig is backed up before it is changed. Save?",
+        ),
       );
       if (!ok) return;
       restartNow = window.confirm(
-        "反映するには WSL 全体を再起動します。ほかの WSL ディストリも停止します。\n" +
-          "今すぐ再起動しますか?(キャンセルすると、次に WSL が起動したときに反映されます)",
+        t(
+          "反映するには WSL 全体を再起動します。ほかの WSL ディストリも停止します。\n今すぐ再起動しますか?(キャンセルすると、次に WSL が起動したときに反映されます)",
+          "To apply this, WSL as a whole has to restart. Your other WSL distros stop too.\nRestart now? (If you cancel, it applies the next time WSL starts.)",
+        ),
       );
     } else if (plan.restartVM) {
       restartNow = window.confirm(
-        "ディスク上限は VM の再起動で反映されます。今すぐ再起動しますか?\n(キャンセルすると、次の起動時に反映されます)",
+        t(
+          "ディスク上限は VM の再起動で反映されます。今すぐ再起動しますか?\n(キャンセルすると、次の起動時に反映されます)",
+          "The disk limit applies after the VM restarts. Restart now?\n(If you cancel, it applies at the next start.)",
+        ),
       );
     }
     await bridge.applyResources(resources, restartNow);
-    messageEl.textContent = restartNow ? "保存して再起動しました" : "保存しました";
+    messageEl.textContent = restartNow ? t("保存して再起動しました", "Saved and restarted") : t("保存しました", "Saved");
   } catch (error) {
-    messageEl.textContent = `保存できませんでした: ${String(error)}`;
+    messageEl.textContent = `${t("保存できませんでした", "Could not save")}: ${String(error)}`;
   }
 });
 
 async function init(): Promise<void> {
+  document.title = `Merry Desktop - ${t("VM の設定", "VM settings")}`;
   showDevNav();
   showNotices();
   bridge.onChange(show);

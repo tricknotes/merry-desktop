@@ -9,6 +9,7 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -25,7 +26,7 @@ func (s *Service) envPlace(ctx context.Context, project string) (inventory.Proje
 	}
 	i := slices.IndexFunc(snap.Projects, func(p inventory.Project) bool { return p.Name == project })
 	if i < 0 {
-		return inventory.Project{}, envs.Place{}, none, fmt.Errorf("プロジェクト %s がありません", project)
+		return inventory.Project{}, envs.Place{}, none, fmt.Errorf(i18n.T("プロジェクト %s がありません", "There is no project %s"), project)
 	}
 	place, err := s.Envs.Project(snap.Projects[i], s.Board.Engine(ctx).Endpoint)
 	if err != nil {
@@ -53,7 +54,7 @@ func (s *Service) SetEnvSource(project, name string, source envs.Source) (envs.T
 	ctx, cancel := context.WithTimeout(context.Background(), envTimeout)
 	defer cancel()
 	if !envs.ValidName(name) {
-		return envs.Try{}, fmt.Errorf("環境変数の名前ではありません: %s", name)
+		return envs.Try{}, fmt.Errorf(i18n.T("環境変数の名前ではありません: %s", "Not the name of an environment variable: %s"), name)
 	}
 	_, place, _, err := s.envPlace(ctx, project)
 	if err != nil {

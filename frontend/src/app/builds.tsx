@@ -1,10 +1,11 @@
 // The build history of a project (F-46).
 import { useEffect, useState } from "preact/hooks";
+import { locale, t } from "../i18n";
 import { api, type Build, type BuildStep, type Project } from "./api";
 import { ago, duration } from "./format";
 import { Empty, message, Spinner, StateMark } from "./ui";
 
-const LABEL = { completed: "成功", failed: "失敗", running: "実行中", canceled: "中止" } as const;
+const LABEL = { completed: t("成功", "Succeeded"), failed: t("失敗", "Failed"), running: t("実行中", "Running"), canceled: t("中止", "Canceled") } as const;
 const MARK = { completed: "ok", failed: "failed", running: "starting", canceled: "stopped" } as const;
 
 export function Builds({ project }: { project: Project }) {
@@ -36,11 +37,11 @@ export function Builds({ project }: { project: Project }) {
   }, [project.name, key, running]);
 
   if (error) return <p class="error">{error}</p>;
-  if (!builds) return <Spinner>履歴を読んでいます</Spinner>;
+  if (!builds) return <Spinner>{t("履歴を読んでいます", "Reading the history")}</Spinner>;
   if (builds.length === 0)
     return (
-      <Empty title="ビルドの履歴はありません">
-        <p>このプロジェクトのイメージをビルドすると、ここに出ます。エンジンが残している、最近のビルドだけです。</p>
+      <Empty title={t("ビルドの履歴はありません", "There are no builds in the history")}>
+        <p>{t("このプロジェクトのイメージをビルドすると、ここに出ます。エンジンが残している、最近のビルドだけです。", "When you build an image of this project, it shows up here. These are only the recent builds that the engine keeps.")}</p>
       </Empty>
     );
   // The newest one, unless the user picked another.
@@ -51,12 +52,12 @@ export function Builds({ project }: { project: Project }) {
         <table class="list">
           <thead>
             <tr>
-              <th>結果</th>
-              <th>サービス</th>
-              <th>日時</th>
-              <th class="num">時間</th>
-              <th class="num">キャッシュ</th>
-              <th>失敗したところ</th>
+              <th>{t("結果", "Result")}</th>
+              <th>{t("サービス", "Service")}</th>
+              <th>{t("日時", "When")}</th>
+              <th class="num">{t("時間", "Time")}</th>
+              <th class="num">{t("キャッシュ", "Cached")}</th>
+              <th>{t("失敗したところ", "Failed at")}</th>
             </tr>
           </thead>
           <tbody>
@@ -68,7 +69,7 @@ export function Builds({ project }: { project: Project }) {
                   </button>
                 </td>
                 <td>{b.service || b.name}</td>
-                <td title={new Date(b.started).toLocaleString()}>{ago(b.started)}</td>
+                <td title={new Date(b.started).toLocaleString(locale())}>{ago(b.started)}</td>
                 <td class="num">{b.status === "running" ? "" : duration(b.seconds)}</td>
                 <td class="num">
                   {b.cached} / {b.steps}
@@ -102,9 +103,9 @@ function Details({ build: b }: { build: Build }) {
   const failed = steps?.find((s) => f && s.name === f.step);
   const longest = Math.max(0.001, ...(steps ?? []).map((s) => s.seconds));
   return (
-    <section class="build" aria-label="選んだビルド">
+    <section class="build" aria-label={t("選んだビルド", "The selected build")}>
       <h2>
-        {b.service || b.name} のビルド <small>{new Date(b.started).toLocaleString()}</small>
+        {t(`${b.service || b.name} のビルド`, `Build of ${b.service || b.name}`)} <small>{new Date(b.started).toLocaleString(locale())}</small>
       </h2>
       {f && (
         <>
@@ -127,7 +128,7 @@ function Details({ build: b }: { build: Build }) {
           )}
           {(failed?.log || f.logs.length > 0) && (
             <figure class="source">
-              <figcaption>この段階の出力</figcaption>
+              <figcaption>{t("この段階の出力", "Output of this step")}</figcaption>
               <pre
                 class="output"
                 // The end has the reason.
@@ -141,16 +142,16 @@ function Details({ build: b }: { build: Build }) {
           )}
         </>
       )}
-      {b.status === "running" && <Spinner>ビルドしています。終わると、段階ごとの時間が出ます</Spinner>}
+      {b.status === "running" && <Spinner>{t("ビルドしています。終わると、段階ごとの時間が出ます", "Building. The time of each step shows up when it is done")}</Spinner>}
       {error && <p class="error">{error}</p>}
-      {b.status !== "running" && !steps && !error && <Spinner>段階を読んでいます</Spinner>}
+      {b.status !== "running" && !steps && !error && <Spinner>{t("段階を読んでいます", "Reading the steps")}</Spinner>}
       {steps && steps.length > 0 && (
         <div class="scroll">
           <table class="list steps">
             <thead>
               <tr>
-                <th>段階</th>
-                <th>時間</th>
+                <th>{t("段階", "Step")}</th>
+                <th>{t("時間", "Time")}</th>
               </tr>
             </thead>
             <tbody>
@@ -167,11 +168,11 @@ function Details({ build: b }: { build: Build }) {
                     ) : (
                       <code>{s.name}</code>
                     )}
-                    {s.error && <span class="tag bad">失敗</span>}
+                    {s.error && <span class="tag bad">{t("失敗", "Failed")}</span>}
                   </td>
                   <td class="time">
                     {s.cached ? (
-                      <span class="muted">キャッシュ</span>
+                      <span class="muted">{t("キャッシュ", "Cached")}</span>
                     ) : (
                       <>
                         <span class="bar" style={{ width: `${Math.max(2, (s.seconds / longest) * 120)}px` }} /> {duration(s.seconds)}

@@ -1,6 +1,7 @@
 // How the load of a project went while its page was open (F-45).
 import "../chart.css";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { count, t } from "../i18n";
 import { drawLineChart, type Series } from "../linechart";
 import { api, type Container, type Project } from "./api";
 import { bytes } from "./format";
@@ -82,7 +83,7 @@ export function Sparkline({ samples, of }: { samples: Sample[]; of: "cpu" | "mem
 export const growing = (containers: Container[]): string[] =>
   containers.flatMap((c) => {
     const g = lastOf(c) && growth(samplesOf(c));
-    return g ? [`${c.name} のメモリが増え続けています(${g.minutes} 分で +${bytes(g.by)})`] : [];
+    return g ? [t(`${c.name} のメモリが増え続けています(${g.minutes} 分で +${bytes(g.by)})`, `The memory of ${c.name} keeps growing (+${bytes(g.by)} in ${count(g.minutes, "minute")})`)] : [];
   });
 
 function Chart({ title, containers, of }: { title: string; containers: Container[]; of: "cpu" | "memory" }) {
@@ -125,21 +126,21 @@ const MOST = 7; // colors
 export function UsageCharts({ name, containers }: { name: string; containers: Container[] }) {
   const shown = containers.slice(0, MOST);
   return (
-    <section class="usage" aria-label={`${name} の負荷の推移`}>
-      <h2>{name} の推移</h2>
+    <section class="usage" aria-label={t(`${name} の負荷の推移`, `Load of ${name} over time`)}>
+      <h2>{t(`${name} の推移`, `${name} over time`)}</h2>
       {growing(containers).map((g) => (
         <p class="note">{g}</p>
       ))}
       {shown.some((c) => samplesOf(c).length > 1) ? (
         <div class="charts">
-          <Chart title="メモリ" containers={shown} of="memory" />
-          <Chart title="CPU(100% が 1 コア分)" containers={shown} of="cpu" />
+          <Chart title={t("メモリ", "Memory")} containers={shown} of="memory" />
+          <Chart title={t("CPU(100% が 1 コア分)", "CPU (100% is one core)")} containers={shown} of="cpu" />
         </div>
       ) : (
-        <p class="muted">測っています。動いているコンテナの値が、5 秒ごとに増えます。</p>
+        <p class="muted">{t("測っています。動いているコンテナの値が、5 秒ごとに増えます。", "Measuring. Running containers get a new value every 5 seconds.")}</p>
       )}
-      {containers.length > MOST && <p class="muted">はじめの {MOST} 個のコンテナだけを描いています。</p>}
-      <p class="muted">このプロジェクトの画面を開いている間の、最近 30 分です。保存はしません。</p>
+      {containers.length > MOST && <p class="muted">{t(`はじめの ${MOST} 個のコンテナだけを描いています。`, `Only the first ${MOST} containers are drawn.`)}</p>}
+      <p class="muted">{t("このプロジェクトの画面を開いている間の、最近 30 分です。保存はしません。", "The last 30 minutes, while a page of this project was open. Nothing is stored.")}</p>
     </section>
   );
 }

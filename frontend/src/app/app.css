@@ -203,6 +203,10 @@ input[type="checkbox"] {
 .side .grow {
   flex: 1;
 }
+.side .language {
+  max-width: 100%;
+  margin: 0 8px 6px;
+}
 .side .version {
   padding: 6px 10px 0;
 }

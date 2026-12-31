@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -277,10 +278,10 @@ func (c *Controller) ApplyResources(ctx context.Context, r vm.Resources, restart
 func describe(err error) string {
 	switch {
 	case errors.Is(err, vm.ErrNotProvisioned):
-		return "VM がまだ用意されていません。セットアップを実行してください。"
+		return i18n.T("VM がまだ用意されていません。セットアップを実行してください。", "The VM is not set up yet. Run the setup.")
 	case errors.Is(err, context.DeadlineExceeded):
-		return "時間内に起動しませんでした。"
+		return i18n.T("時間内に起動しませんでした。", "It did not start in time.")
 	default:
-		return "操作に失敗しました: " + err.Error()
+		return i18n.T("操作に失敗しました: ", "The operation failed: ") + err.Error()
 	}
 }

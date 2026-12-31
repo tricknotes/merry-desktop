@@ -24,6 +24,8 @@ import (
 	"github.com/tricknotes/merry-desktop/internal/appservice"
 	"github.com/tricknotes/merry-desktop/internal/core"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
+	"github.com/tricknotes/merry-desktop/internal/language"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/ui/icons"
 	"github.com/tricknotes/merry-desktop/internal/vm"
@@ -39,13 +41,13 @@ const memoryCheckEvery = 6
 
 // sleepingLabel is shown instead of "running" while the engine is stopped for
 // being idle (F-06).
-const sleepingLabel = "休止中(docker コマンドで再開)"
+var sleepingLabel = i18n.Lazy("休止中(docker コマンドで再開)", "Sleeping (any docker command wakes it)")
 
-var statusLabels = map[vm.Status]string{
-	vm.StatusStopped:  "停止中",
-	vm.StatusStarting: "起動中",
-	vm.StatusRunning:  "稼働中",
-	vm.StatusError:    "異常",
+var statusLabels = map[vm.Status]i18n.Phrase{
+	vm.StatusStopped:  i18n.Lazy("停止中", "Stopped"),
+	vm.StatusStarting: i18n.Lazy("起動中", "Starting"),
+	vm.StatusRunning:  i18n.Lazy("稼働中", "Running"),
+	vm.StatusError:    i18n.Lazy("異常", "Error"),
 }
 
 // engineName is the VM to drive. MERRY_ENGINE_NAME overrides it, which lets a
@@ -83,6 +85,8 @@ func main() {
 		controller = core.NewController(backend, logger)
 	}
 	store := &settings.Store{Path: filepath.Join(configDir, appinfo.ID, "settings.json")}
+	saved, loadErr := store.Load()
+	language.Use(saved.Language)
 	var app *application.App
 	service := appservice.New(controller, store, func(name string, data any) {
 		if app != nil {
@@ -101,7 +105,7 @@ func main() {
 	service.Board = board
 	service.Envs = host.NewEnvs(options)
 	service.History = host.NewHistory(board)
-	if saved, err := store.Load(); err == nil {
+	if loadErr == nil {
 		board.Prefer(saved.Endpoint)
 	}
 
@@ -150,14 +154,14 @@ func main() {
 		defer logFile.Close()
 	}
 
-	openMain := singleWindow(app, application.WebviewWindowOptions{
-		Name: "main", Title: appinfo.DisplayName, Width: 1180, Height: 780, MinWidth: 720, MinHeight: 480, URL: "/",
+	openMain, _ := singleWindow(app, i18n.Lazy(appinfo.DisplayName, appinfo.DisplayName), application.WebviewWindowOptions{
+		Name: "main", Width: 1180, Height: 780, MinWidth: 720, MinHeight: 480, URL: "/",
 	})
-	openSettings := singleWindow(app, application.WebviewWindowOptions{
-		Name: "settings", Title: appinfo.DisplayName + " - VM の設定", Width: 460, Height: 720, URL: "/settings.html?window",
+	openSettings, renameSettings := singleWindow(app, i18n.Lazy(appinfo.DisplayName+" - VM の設定", appinfo.DisplayName+" - VM settings"), application.WebviewWindowOptions{
+		Name: "settings", Width: 460, Height: 720, URL: "/settings.html?window",
 	})
-	openSetup := singleWindow(app, application.WebviewWindowOptions{
-		Name: "setup", Title: appinfo.DisplayName + " - セットアップ", Width: 480, Height: 560, URL: "/setup.html?window",
+	openSetup, renameSetup := singleWindow(app, i18n.Lazy(appinfo.DisplayName+" - セットアップ", appinfo.DisplayName+" - Setup"), application.WebviewWindowOptions{
+		Name: "setup", Width: 480, Height: 560, URL: "/setup.html?window",
 	})
 
 	go func() {
@@ -173,7 +177,15 @@ func main() {
 
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
-	menu.Add("開く").OnClick(func(*application.Context) { openMain() })
+	// What is on the screen already gets its text again when the language changes.
+	relabel := []func(){renameSettings, renameSetup}
+	labelled := func(add func(string) *application.MenuItem, ja, en string) *application.MenuItem {
+		label := i18n.Lazy(ja, en)
+		item := add(label.String())
+		relabel = append(relabel, func() { item.SetLabel(label.String()) })
+		return item
+	}
+	labelled(menu.Add, "開く", "Open").OnClick(func(*application.Context) { openMain() })
 	menu.AddSeparator()
 	statusItem := menu.Add("").SetEnabled(false)
 	setTray := func(status vm.Status, label, message string) {
@@ -183,16 +195,17 @@ func main() {
 			tooltip += "\n" + message
 		}
 		tray.SetTooltip(tooltip)
-		statusItem.SetLabel("状態: " + label)
+		statusItem.SetLabel(i18n.T("状態: ", "Status: ") + label)
 	}
+	var showState func()
 	if controller != nil {
-		startItem := menu.Add("VM を起動").OnClick(func(*application.Context) { run(controller.Start) })
-		stopItem := menu.Add("VM を停止").OnClick(func(*application.Context) { run(controller.Stop) })
-		restartItem := menu.Add("VM を再起動").OnClick(func(*application.Context) { run(controller.Restart) })
+		startItem := labelled(menu.Add, "VM を起動", "Start VM").OnClick(func(*application.Context) { run(controller.Start) })
+		stopItem := labelled(menu.Add, "VM を停止", "Stop VM").OnClick(func(*application.Context) { run(controller.Stop) })
+		restartItem := labelled(menu.Add, "VM を再起動", "Restart VM").OnClick(func(*application.Context) { run(controller.Restart) })
 		menu.AddSeparator()
-		menu.Add("VM のセットアップ...").OnClick(func(*application.Context) { openSetup() })
-		menu.Add("VM の設定").OnClick(func(*application.Context) { openSettings() })
-		menu.Add("診断レポートを作成").OnClick(func(*application.Context) {
+		labelled(menu.Add, "VM のセットアップ...", "Set up VM...").OnClick(func(*application.Context) { openSetup() })
+		labelled(menu.Add, "VM の設定", "VM settings").OnClick(func(*application.Context) { openSettings() })
+		labelled(menu.Add, "診断レポートを作成", "Create diagnostic report").OnClick(func(*application.Context) {
 			go writeDiagnostics(app, controller, service, logDir, logger)
 		})
 		refreshTray := func(s core.Snapshot) {
@@ -200,7 +213,7 @@ func main() {
 			if s.Status == vm.StatusRunning && s.Sleeping {
 				label = sleepingLabel
 			}
-			setTray(s.Status, "VM は"+label, s.Message)
+			setTray(s.Status, i18n.T("VM は", "VM: ")+label.String(), s.Message)
 			startItem.SetEnabled(s.Status == vm.StatusStopped || s.Status == vm.StatusError)
 			stopItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
 			restartItem.SetEnabled(s.Status == vm.StatusRunning || s.Status == vm.StatusError)
@@ -218,10 +231,19 @@ func main() {
 				logger.Warn("notification", "err", err)
 			}
 		})
+		showState = func() { refreshTray(controller.Snapshot()) }
 	} else {
-		setTray(vm.StatusStopped, "接続していません", "")
+		setTray(vm.StatusStopped, i18n.T("接続していません", "Not connected"), "")
+		showState = func() {
+			if e := board.Engine(context.Background()); e.Connected {
+				setTray(vm.StatusRunning, i18n.T(e.Endpoint.Name+" に接続中", "Connected to "+e.Endpoint.Name), "")
+			} else {
+				setTray(vm.StatusStopped, i18n.T("接続していません", "Not connected"), "")
+			}
+			menu.Update()
+		}
 	}
-	autostartItem := menu.AddCheckbox("ログイン時に起動", false)
+	autostartItem := labelled(func(s string) *application.MenuItem { return menu.AddCheckbox(s, false) }, "ログイン時に起動", "Start at login")
 	autostartItem.OnClick(func(ctx *application.Context) {
 		item := ctx.ClickedMenuItem()
 		if err := setAutostart(app, item.Checked()); err != nil {
@@ -231,8 +253,15 @@ func main() {
 		}
 	})
 	menu.AddSeparator()
-	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
+	labelled(menu.Add, "終了", "Quit").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetMenu(menu)
+	service.OnLanguage = func() {
+		for _, f := range relabel {
+			f()
+		}
+		menu.Update()
+		go showState() // it may have to connect
+	}
 
 	if enabled, err := app.Autostart.IsEnabled(); err == nil {
 		autostartItem.SetChecked(enabled)
@@ -249,12 +278,7 @@ func main() {
 		go board.Watch(context.Background(), func() {
 			app.Event.Emit(appservice.EventBoard, nil)
 			if controller == nil {
-				if e := board.Engine(context.Background()); e.Connected {
-					setTray(vm.StatusRunning, e.Endpoint.Name+" に接続中", "")
-				} else {
-					setTray(vm.StatusStopped, "接続していません", "")
-				}
-				menu.Update()
+				showState()
 			}
 		})
 		if controller != nil {
@@ -283,13 +307,14 @@ func setAutostart(app *application.App, enabled bool) error {
 }
 
 // singleWindow returns a function that shows the window, creating it on first
-// use and again after it was closed (windows are destroyed on close).
-func singleWindow(app *application.App, opts application.WebviewWindowOptions) func() {
+// use and again after it was closed (windows are destroyed on close), and one
+// that sets its title again.
+func singleWindow(app *application.App, title i18n.Phrase, opts application.WebviewWindowOptions) (show, rename func()) {
 	var (
 		mu     sync.Mutex
 		window *application.WebviewWindow
 	)
-	return func() {
+	show = func() {
 		mu.Lock()
 		defer mu.Unlock()
 		if window != nil {
@@ -298,6 +323,7 @@ func singleWindow(app *application.App, opts application.WebviewWindowOptions) f
 			return
 		}
 		o := opts
+		o.Title = title.String()
 		if screen := app.Screen.GetPrimary(); screen != nil && screen.WorkArea.Width > 0 {
 			// Title bar and taskbar must stay in sight on a small screen.
 			o.Width = min(o.Width, screen.WorkArea.Width)
@@ -311,6 +337,14 @@ func singleWindow(app *application.App, opts application.WebviewWindowOptions) f
 		})
 		window = w
 	}
+	rename = func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if window != nil {
+			window.SetTitle(title.String())
+		}
+	}
+	return show, rename
 }
 
 // backgroundLoop loads the settings, starts the VM after login (F-05) and keeps
@@ -371,11 +405,11 @@ func writeDiagnostics(app *application.App, controller *core.Controller, service
 	})
 	if err != nil {
 		logger.Error("diagnostics", "err", err)
-		app.Dialog.Error().SetTitle("診断レポート").SetMessage("作成できませんでした: " + err.Error()).Show()
+		app.Dialog.Error().SetTitle(i18n.T("診断レポート", "Diagnostic report")).SetMessage(i18n.T("作成できませんでした: ", "Could not create it: ") + err.Error()).Show()
 		return
 	}
 	logger.Info("diagnostics written", "path", path)
 	if err := app.Env.OpenFileManager(path, true); err != nil {
-		app.Dialog.Info().SetTitle("診断レポート").SetMessage("作成しました: " + path).Show()
+		app.Dialog.Info().SetTitle(i18n.T("診断レポート", "Diagnostic report")).SetMessage(i18n.T("作成しました: ", "Created: ") + path).Show()
 	}
 }

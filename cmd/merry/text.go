@@ -10,21 +10,22 @@ import (
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/folders"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
 // markUnchecked is for a container that runs, when nothing tells about the
 // program inside.
-const markUnchecked = "? 動作中(healthcheck なし)"
+var markUnchecked = i18n.Lazy("? 動作中(healthcheck なし)", "? Running (no healthcheck)")
 
-var marks = map[inventory.Health]string{
-	inventory.OK: "✓ 正常", inventory.Starting: "… 準備中", inventory.Warning: "! 注意",
-	inventory.Failed: "✗ 異常", inventory.Done: "✓ 完了", inventory.Stopped: "- 停止",
+var marks = map[inventory.Health]i18n.Phrase{
+	inventory.OK: i18n.Lazy("✓ 正常", "✓ OK"), inventory.Starting: i18n.Lazy("… 準備中", "… Starting"), inventory.Warning: i18n.Lazy("! 注意", "! Warning"),
+	inventory.Failed: i18n.Lazy("✗ 異常", "✗ Failed"), inventory.Done: i18n.Lazy("✓ 完了", "✓ Done"), inventory.Stopped: i18n.Lazy("- 停止", "- Stopped"),
 }
 
 func (a *app) status(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
-	asJSON := fs.Bool("json", false, "JSON で出力する")
+	asJSON := fs.Bool("json", false, i18n.T("JSON で出力する", "print JSON"))
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -35,7 +36,7 @@ func (a *app) status(ctx context.Context, args []string) error {
 	if names := fs.Args(); len(names) > 0 {
 		snap.Projects = slices.DeleteFunc(snap.Projects, func(p inventory.Project) bool { return !slices.Contains(names, p.Name) })
 		if len(snap.Projects) == 0 {
-			return fmt.Errorf("プロジェクトがありません: %s", strings.Join(names, ", "))
+			return fmt.Errorf(i18n.T("プロジェクトがありません: %s", "There is no such project: %s"), strings.Join(names, ", "))
 		}
 	}
 	if *asJSON {
@@ -57,7 +58,7 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			fmt.Fprintf(a.out, "  %s", p.Dir)
 		}
 		if p.Folder.State == folders.Missing {
-			fmt.Fprint(a.out, "(フォルダなし)")
+			fmt.Fprint(a.out, i18n.T("(フォルダなし)", " (folder is gone)"))
 		}
 		fmt.Fprintln(a.out)
 		for _, u := range p.Unmet() {
@@ -68,7 +69,7 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			if s.Absent {
 				note := s.Name
 				if s.Conflict != nil {
-					note += "(" + s.Conflict.Reason() + ")"
+					note += i18n.Paren(s.Conflict.Reason())
 				}
 				absent = append(absent, note)
 				continue
@@ -86,21 +87,21 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			}
 			for _, c := range s.Containers {
 				if c.Output != "" {
-					line += "(" + strings.ReplaceAll(c.Output, "\n", " ") + ")"
+					line += i18n.Paren(strings.ReplaceAll(c.Output, "\n", " "))
 					break
 				}
 			}
 			if s.Health == inventory.Failed && len(s.Affects) > 0 {
-				line += " → 影響: " + strings.Join(s.Affects, ", ")
+				line += i18n.T(" → 影響: ", " → affects: ") + strings.Join(s.Affects, ", ")
 			}
 			fmt.Fprintln(a.out, line)
 		}
 		if len(absent) > 0 {
-			fmt.Fprintf(a.out, "    未作成: %s\n", strings.Join(absent, ", "))
+			fmt.Fprintf(a.out, i18n.T("    未作成: %s\n", "    Not created: %s\n"), strings.Join(absent, ", "))
 		}
 	}
 	if shown == 0 {
-		fmt.Fprintln(a.out, "コンテナのある Compose プロジェクトはありません。")
+		fmt.Fprintln(a.out, i18n.T("コンテナのある Compose プロジェクトはありません。", "There are no Compose projects with containers."))
 	}
 }
 
@@ -116,27 +117,27 @@ type cleanOptions struct {
 func (a *app) clean(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("clean", flag.ContinueOnError)
 	var o cleanOptions
-	yes := fs.Bool("yes", false, "表示するだけでなく、削除する")
-	asJSON := fs.Bool("json", false, "JSON で出力する")
-	fs.StringVar(&o.project, "project", "", "この`プロジェクト`のものを、すべて対象にする(使い終わった worktree など)")
-	fs.BoolVar(&o.gone, "gone", false, "フォルダがなくなったプロジェクトのものだけを対象にする")
-	fs.BoolVar(&o.stop, "stop", false, "動いているコンテナも、停止して削除する(-project か -gone と使う)")
-	fs.BoolVar(&o.keepVolumes, "keep-volumes", false, "ボリュームは消さない")
-	fs.BoolVar(&o.keepCache, "keep-cache", false, "ビルドキャッシュは消さない")
+	yes := fs.Bool("yes", false, i18n.T("表示するだけでなく、削除する", "remove the resources instead of only listing them"))
+	asJSON := fs.Bool("json", false, i18n.T("JSON で出力する", "print JSON"))
+	fs.StringVar(&o.project, "project", "", i18n.T("この`プロジェクト`のものを、すべて対象にする(使い終わった worktree など)", "everything of this `project` (such as a worktree you are done with)"))
+	fs.BoolVar(&o.gone, "gone", false, i18n.T("フォルダがなくなったプロジェクトのものだけを対象にする", "only projects whose folder is gone"))
+	fs.BoolVar(&o.stop, "stop", false, i18n.T("動いているコンテナも、停止して削除する(-project か -gone と使う)", "also stop and remove running containers (with -project or -gone)"))
+	fs.BoolVar(&o.keepVolumes, "keep-volumes", false, i18n.T("ボリュームは消さない", "keep volumes"))
+	fs.BoolVar(&o.keepCache, "keep-cache", false, i18n.T("ビルドキャッシュは消さない", "keep the build cache"))
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	switch {
 	case fs.NArg() > 0:
-		return fmt.Errorf("余分な引数があります: %s", strings.Join(fs.Args(), " "))
+		return fmt.Errorf(i18n.T("余分な引数があります: %s", "Unexpected arguments: %s"), strings.Join(fs.Args(), " "))
 	case o.project != "" && o.gone:
-		return errors.New("-project と -gone は、どちらか1つだけを指定してください")
+		return errors.New(i18n.T("-project と -gone は、どちらか1つだけを指定してください", "Use either -project or -gone, not both"))
 	case o.stop && o.project == "" && !o.gone:
-		return errors.New("-stop は、-project か -gone と一緒に指定してください")
+		return errors.New(i18n.T("-stop は、-project か -gone と一緒に指定してください", "Use -stop together with -project or -gone"))
 	}
 	if !*asJSON {
 		// Measuring big volumes and searching folders can take 10 seconds.
-		fmt.Fprintln(os.Stderr, "不要なものを探し、容量を測っています…")
+		fmt.Fprintln(os.Stderr, i18n.T("不要なものを探し、容量を測っています…", "Looking for unused resources and measuring their size…"))
 	}
 	plan, err := a.plan(ctx, o)
 	if err != nil {
@@ -151,13 +152,13 @@ func (a *app) clean(ctx context.Context, args []string) error {
 		return nil
 	}
 	if n := running(plan); n > 0 && !o.stop && (o.project != "" || len(picked) == 0) {
-		return fmt.Errorf("動いているコンテナが %d 個あるので、何も消しませんでした。-stop をつけると、停止して削除します", n)
+		return fmt.Errorf(i18n.T("動いているコンテナが %d 個あるので、何も消しませんでした。-stop をつけると、停止して削除します", "Nothing was removed, because containers are running (%d). Add -stop to stop and remove them"), n)
 	}
 	if len(picked) == 0 {
 		if *asJSON {
 			return writeJSON(a.out, []inventory.Removed{})
 		}
-		fmt.Fprintln(a.out, "消すものはありません。")
+		fmt.Fprintln(a.out, i18n.T("消すものはありません。", "There is nothing to remove."))
 		return nil
 	}
 	res, err := a.board.Remove(ctx, picked, nil)
@@ -184,14 +185,14 @@ func (a *app) clean(ctx context.Context, args []string) error {
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d 件を削除できませんでした", failed)
+		return fmt.Errorf(i18n.T("%d 件を削除できませんでした", "Could not be removed: %d"), failed)
 	}
 	return nil
 }
 
-var kinds = map[inventory.Kind]string{
-	inventory.KindContainer: "コンテナ", inventory.KindVolume: "ボリューム", inventory.KindNetwork: "ネットワーク",
-	inventory.KindImage: "イメージ", inventory.KindBuildCache: "ビルドキャッシュ",
+var kinds = map[inventory.Kind]i18n.Phrase{
+	inventory.KindContainer: i18n.Lazy("コンテナ", "Container"), inventory.KindVolume: i18n.Lazy("ボリューム", "Volume"), inventory.KindNetwork: i18n.Lazy("ネットワーク", "Network"),
+	inventory.KindImage: i18n.Lazy("イメージ", "Image"), inventory.KindBuildCache: i18n.Lazy("ビルドキャッシュ", "Build cache"),
 }
 
 // sectionProject is the only section of a plan for one project.
@@ -204,7 +205,7 @@ func (a *app) plan(ctx context.Context, o cleanOptions) (inventory.Plan, error) 
 			return inventory.Plan{}, err
 		}
 		return inventory.Plan{Sections: []inventory.Section{{
-			ID: sectionProject, Title: "プロジェクトのもの", Why: "ほかで使われているものは含みません。", Groups: []inventory.Group{g},
+			ID: sectionProject, Title: i18n.T("プロジェクトのもの", "Everything of the project"), Why: i18n.T("ほかで使われているものは含みません。", "Without what others use."), Groups: []inventory.Group{g},
 		}}}, nil
 	}
 	plan, err := a.board.Cleanup(ctx)
@@ -259,7 +260,7 @@ func pick(plan inventory.Plan, o cleanOptions) []inventory.Removal {
 
 func printPlan(a *app, plan inventory.Plan, picked []inventory.Removal) {
 	if len(plan.Sections) == 0 {
-		fmt.Fprintln(a.out, "かたづけるものはありません。")
+		fmt.Fprintln(a.out, i18n.T("かたづけるものはありません。", "There is nothing to clean up."))
 		return
 	}
 	selected := map[string]bool{}
@@ -292,13 +293,13 @@ func printPlan(a *app, plan inventory.Plan, picked []inventory.Removal) {
 				fmt.Fprintf(a.out, "    %s %s %s%s%s\n", box, kinds[i.Kind], i.Name, size, detail)
 			}
 			for _, k := range g.Kept {
-				fmt.Fprintf(a.out, "    残すもの: %s %s(%s が使っています)\n", kinds[k.Kind], k.Name, strings.Join(k.UsedBy, "、"))
+				fmt.Fprintf(a.out, i18n.T("    残すもの: %s %s(%s が使っています)\n", "    Stays: %s %s (used by %s)\n"), kinds[k.Kind], k.Name, strings.Join(k.UsedBy, i18n.T("、", ", ")))
 			}
 		}
 	}
 	fmt.Fprintln(a.out)
 	if len(picked) > 0 {
-		fmt.Fprintf(a.out, "[x] の %d 件(約 %s)は -yes をつけると削除します。\n", len(picked), formatSize(total))
+		fmt.Fprintf(a.out, i18n.T("[x] の %d 件(約 %s)は -yes をつけると削除します。\n", "Add -yes to remove what is marked [x] (%d, about %s).\n"), len(picked), formatSize(total))
 	}
 	project := plan.Sections[0].ID == sectionProject
 	if n := running(plan); n > 0 && !slices.ContainsFunc(picked, func(r inventory.Removal) bool { return r.Stop }) {
@@ -306,10 +307,10 @@ func printPlan(a *app, plan inventory.Plan, picked []inventory.Removal) {
 		if project {
 			with = "-stop"
 		}
-		fmt.Fprintf(a.out, "動いているコンテナが %d 個あります。%s をつけると、停止して削除します。\n", n, with)
+		fmt.Fprintf(a.out, i18n.T("動いているコンテナが %d 個あります。%s をつけると、停止して削除します。\n", "Containers are running (%d). Add %s to stop and remove them.\n"), n, with)
 	}
 	if !project {
-		fmt.Fprintln(a.out, "ほかは、画面(merry ui)か -project <名前> で選びます。")
+		fmt.Fprintln(a.out, i18n.T("ほかは、画面(merry ui)か -project <名前> で選びます。", "Pick the others in the window (merry ui) or with -project <name>."))
 	}
 }
 

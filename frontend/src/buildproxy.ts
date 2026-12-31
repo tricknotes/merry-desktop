@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { call } from "./native";
 
 const box = document.querySelector<HTMLInputElement>("#build-proxy")!;
@@ -16,7 +17,7 @@ function show(lines: string[]): void {
 box.addEventListener("change", async () => {
   const enable = box.checked;
   box.disabled = true;
-  show(["反映しています…"]);
+  show([t("反映しています…", "Applying…")]);
   try {
     show((await call<string[] | null>("SetBuildProxy", enable)) ?? []);
   } catch (error) {

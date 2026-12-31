@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -62,7 +63,7 @@ func (c *Controller) ProjectUsage(ctx context.Context) (Usage, error) {
 		return Usage{}, err
 	}
 	if res.ExitCode != 0 {
-		return Usage{}, fmt.Errorf("使用量を取得できませんでした: %s", lastLine(res.Stderr+res.Stdout))
+		return Usage{}, fmt.Errorf(i18n.T("使用量を取得できませんでした: %s", "Could not measure the usage: %s"), lastLine(res.Stderr+res.Stdout))
 	}
 	return parseUsage(res.Stdout)
 }
@@ -70,7 +71,7 @@ func (c *Controller) ProjectUsage(ctx context.Context) (Usage, error) {
 func parseUsage(out string) (Usage, error) {
 	parts := strings.Split(strings.ReplaceAll(out, "\r", ""), usageSeparator+"\n")
 	if len(parts) != 3 {
-		return Usage{}, errors.New("使用量の出力を読めませんでした")
+		return Usage{}, errors.New(i18n.T("使用量の出力を読めませんでした", "Could not read the usage"))
 	}
 	var u Usage
 	u.MemTotalBytes, _ = strconv.ParseInt(strings.TrimSpace(parts[0]), 10, 64)
@@ -203,11 +204,11 @@ func (c *Controller) CheckMemory(ctx context.Context) {
 	if len(u.Projects) > 0 {
 		name := u.Projects[0].Project
 		if name == "" {
-			name = "Compose 以外のコンテナ"
+			name = i18n.T("Compose 以外のコンテナ", "containers outside Compose")
 		}
-		top = fmt.Sprintf("いちばん多いのは %s(%s)です。", name, FormatBytes(u.Projects[0].MemoryBytes))
+		top = fmt.Sprintf(i18n.T("いちばん多いのは %s(%s)です。", "%s use the most (%s). "), name, FormatBytes(u.Projects[0].MemoryBytes))
 	}
-	c.notice(fmt.Sprintf("コンテナが VM のメモリの %.0f%% を使っています。%s使っていないプロジェクトを止めるか、設定でメモリを増やしてください。",
+	c.notice(fmt.Sprintf(i18n.T("コンテナが VM のメモリの %.0f%% を使っています。%s使っていないプロジェクトを止めるか、設定でメモリを増やしてください。", "Containers use %.0f%% of the memory of the VM. %sStop projects you do not need, or give the VM more memory in the settings."),
 		ratio*100, top))
 }
 

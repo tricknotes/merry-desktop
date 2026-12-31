@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/core"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 	"github.com/tricknotes/merry-desktop/internal/vm/wsl"
@@ -65,6 +66,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	i18n.Set(i18n.Japanese) // as the texts of this command; ui follows the settings
 	c := core.NewController(backend, log)
 	c.SkipHostIntegration = true
 

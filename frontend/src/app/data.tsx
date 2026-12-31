@@ -1,5 +1,6 @@
 // The data of a project: save it, and go back to it (F-44).
 import { useEffect, useState } from "preact/hooks";
+import { count, list, locale, paren, t } from "../i18n";
 import { on } from "../native";
 import { api, type DataVolume, type Project, type ProjectData, type SavedSnapshot } from "./api";
 import { ago, bytes, shortDir } from "./format";
@@ -31,30 +32,30 @@ export function Data({ project }: { project: Project }) {
     setRound(round + 1);
   };
   if (error) return <p class="error">{error}</p>;
-  if (!data) return <Spinner>調べています</Spinner>;
+  if (!data) return <Spinner>{t("調べています", "Checking")}</Spinner>;
   return (
     <div class="data">
       <section>
         <header class="top">
-          <h2>保存したデータ</h2>
+          <h2>{t("保存したデータ", "Saved data")}</h2>
           <button type="button" class="primary" disabled={data.volumes.length === 0} onClick={() => setDialog({ kind: "save" })}>
-            いまのデータを保存…
+            {t("いまのデータを保存…", "Save the current data…")}
           </button>
         </header>
         <p class="muted">
           {data.volumes.length === 0
-            ? "保存できるボリュームがありません。Compose ファイルで名前を付けたボリュームが対象です。"
-            : "ボリュームの中身をこの PC のファイルに保存し、あとでその時点に戻せます。同じリポジトリのほかの worktree で保存したものも使えます。"}
+            ? t("保存できるボリュームがありません。Compose ファイルで名前を付けたボリュームが対象です。", "There are no volumes that can be saved. Only volumes named in the Compose file can.")
+            : t("ボリュームの中身をこの PC のファイルに保存し、あとでその時点に戻せます。同じリポジトリのほかの worktree で保存したものも使えます。", "Saves what is in the volumes to files on this computer, so that you can go back to it later. Data saved in another worktree of the same repository can be used too.")}
         </p>
         {data.snapshots.length > 0 && (
           <div class="scroll">
             <table class="list">
               <thead>
                 <tr>
-                  <th>名前</th>
-                  <th>保存した日時</th>
-                  <th>ボリューム</th>
-                  <th class="num">大きさ</th>
+                  <th>{t("名前", "Name")}</th>
+                  <th>{t("保存した日時", "Saved")}</th>
+                  <th>{t("ボリューム", "Volume")}</th>
+                  <th class="num">{t("大きさ", "Size")}</th>
                   <th class="right" />
                 </tr>
               </thead>
@@ -62,21 +63,21 @@ export function Data({ project }: { project: Project }) {
                 {data.snapshots.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      <b>{s.name}</b> {s.auto && <span class="tag">自動</span>}
-                      {s.project !== project.name && <small title={s.dir}> {s.project} で保存</small>}
+                      <b>{s.name}</b> {s.auto && <span class="tag">{t("自動", "automatic")}</span>}
+                      {s.project !== project.name && <small title={s.dir}> {t(`${s.project} で保存`, `saved in ${s.project}`)}</small>}
                     </td>
-                    <td title={new Date(s.created).toLocaleString()}>
-                      {new Date(s.created).toLocaleString([], { dateStyle: "short", timeStyle: "short" })} <small>({ago(s.created)})</small>
+                    <td title={new Date(s.created).toLocaleString(locale())}>
+                      {new Date(s.created).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })} <small>({ago(s.created)})</small>
                     </td>
-                    <td>{s.volumes.map((v) => v.short).join("、")}</td>
+                    <td>{list(s.volumes.map((v) => v.short))}</td>
                     <td class="num">{bytes(s.size)}</td>
                     <td class="right">
                       <span class="actions">
                         <button type="button" disabled={!s.usable} title={s.usable ? "" : s.warnings.join("\n")} onClick={() => setDialog({ kind: "restore", snapshot: s })}>
-                          この時点に戻す…
+                          {t("この時点に戻す…", "Go back to this…")}
                         </button>
                         <button type="button" onClick={() => setDialog({ kind: "remove", snapshot: s })}>
-                          削除…
+                          {t("削除…", "Remove…")}
                         </button>
                       </span>
                     </td>
@@ -89,14 +90,14 @@ export function Data({ project }: { project: Project }) {
       </section>
       {(data.volumes.length > 0 || data.others.length > 0) && (
         <section>
-          <h2>いまのデータ</h2>
+          <h2>{t("いまのデータ", "Current data")}</h2>
           <div class="scroll">
             <table class="list">
               <thead>
                 <tr>
-                  <th>ボリューム</th>
-                  <th>使うサービス</th>
-                  <th class="num">大きさ</th>
+                  <th>{t("ボリューム", "Volume")}</th>
+                  <th>{t("使うサービス", "Used by")}</th>
+                  <th class="num">{t("大きさ", "Size")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -105,7 +106,7 @@ export function Data({ project }: { project: Project }) {
                     <td title={v.name}>
                       <b>{v.short}</b>
                     </td>
-                    <td>{v.services.join("、")}</td>
+                    <td>{list(v.services)}</td>
                     <td class="num">{v.name in sizes ? bytes(sizes[v.name]) : ""}</td>
                   </tr>
                 ))}
@@ -114,11 +115,11 @@ export function Data({ project }: { project: Project }) {
           </div>
           {data.others.length > 0 && (
             <details>
-              <summary>保存しない場所 {data.others.length} 件(フォルダ、匿名ボリューム、ほかのプロジェクトのボリューム)</summary>
+              <summary>{t(`保存しない場所 ${data.others.length} 件(フォルダ、匿名ボリューム、ほかのプロジェクトのボリューム)`, `${count(data.others.length, "place")} not saved (folders, anonymous volumes, volumes of other projects)`)}</summary>
               <ul>
                 {data.others.map((m) => (
                   <li>
-                    <code>{m.target}</code> <small>← {m.type === "bind" ? shortDir(m.source) : `ボリューム ${m.name.slice(0, 20)}`}</small>
+                    <code>{m.target}</code> <small>← {m.type === "bind" ? shortDir(m.source) : t(`ボリューム ${m.name.slice(0, 20)}`, `volume ${m.name.slice(0, 20)}`)}</small>
                   </li>
                 ))}
               </ul>
@@ -134,17 +135,17 @@ export function Data({ project }: { project: Project }) {
 }
 
 function Working() {
-  const [step, setStep] = useState({ text: "始めています", bytes: 0 });
+  const [step, setStep] = useState({ text: t("始めています", "Starting"), bytes: 0 });
   useEffect(() => on("snapshot:progress", (d) => setStep(d as { text: string; bytes: number })), []);
   return (
     <Spinner>
       {step.text}
-      {step.bytes > 0 && `(${bytes(step.bytes)})`}
+      {step.bytes > 0 && paren(bytes(step.bytes))}
     </Spinner>
   );
 }
 
-const usersOf = (volumes: DataVolume[]): string => [...new Set(volumes.flatMap((v) => v.services))].join("、");
+const usersOf = (volumes: DataVolume[]): string => list([...new Set(volumes.flatMap((v) => v.services))]);
 
 function SaveDialog({ project, data, sizes, onClose }: { project: string; data: ProjectData; sizes: Record<string, number>; onClose: () => void }) {
   const [name, setName] = useState("");
@@ -157,7 +158,7 @@ function SaveDialog({ project, data, sizes, onClose }: { project: string; data: 
       onClose();
     });
   return (
-    <Dialog title="いまのデータを保存" locked={busy} onClose={onClose}>
+    <Dialog title={t("いまのデータを保存", "Save the current data")} locked={busy} onClose={onClose}>
       {busy ? (
         <Working />
       ) : (
@@ -169,8 +170,8 @@ function SaveDialog({ project, data, sizes, onClose }: { project: string; data: 
           }}
         >
           <label class="field">
-            名前
-            <input type="text" value={name} placeholder="省くと、いまの日時" maxLength={80} onInput={(e) => setName(e.currentTarget.value)} />
+            {t("名前", "Name")}
+            <input type="text" value={name} placeholder={t("省くと、いまの日時", "default: the current time")} maxLength={80} onInput={(e) => setName(e.currentTarget.value)} />
           </label>
           {data.volumes.map((v) => (
             <label class="choice">
@@ -186,20 +187,20 @@ function SaveDialog({ project, data, sizes, onClose }: { project: string; data: 
               />
               <span>
                 {v.short}
-                {v.name in sizes && `(${bytes(sizes[v.name])})`}
+                {v.name in sizes && paren(bytes(sizes[v.name]))}
               </span>
             </label>
           ))}
-          {volumes.length > 0 && <p class="note">保存する間、{usersOf(volumes)} が動いていれば止め、終わったら起動します。</p>}
+          {volumes.length > 0 && <p class="note">{t(`保存する間、${usersOf(volumes)} が動いていれば止め、終わったら起動します。`, `While saving, these are stopped if they run, and started again afterwards: ${usersOf(volumes)}.`)}</p>}
         </form>
       )}
       {error && <p class="error">{error}</p>}
       <div class="buttons">
         <button type="button" disabled={busy} onClick={onClose}>
-          やめる
+          {t("やめる", "Cancel")}
         </button>
         <button type="submit" form="save" class="primary" disabled={busy || picked.size === 0}>
-          保存する
+          {t("保存する", "Save")}
         </button>
       </div>
     </Dialog>
@@ -210,25 +211,28 @@ function RestoreDialog({ project, data, snapshot: s, onClose }: { project: strin
   const [busy, error, run] = useBusy();
   const volumes = data.volumes.filter((v) => s.volumes.some((w) => w.short === v.short));
   return (
-    <Dialog title={`「${s.name}」の時点に戻す`} locked={busy} onClose={onClose}>
+    <Dialog title={t(`「${s.name}」の時点に戻す`, `Go back to "${s.name}"`)} locked={busy} onClose={onClose}>
       {busy ? (
         <Working />
       ) : (
         <>
           <p>
-            {volumes.map((v) => v.short).join("、")} の中身を、{new Date(s.created).toLocaleString()} に保存したものに入れ替えます。
+            {t(
+              `${list(volumes.map((v) => v.short))} の中身を、${new Date(s.created).toLocaleString(locale())} に保存したものに入れ替えます。`,
+              `Replaces what is in ${list(volumes.map((v) => v.short))} with what was saved on ${new Date(s.created).toLocaleString(locale())}.`,
+            )}
           </p>
           {s.warnings.map((w) => (
             <p class="note">{w}</p>
           ))}
-          <p>いまの中身は、はじめに「巻き戻す前」として保存します。残すのは、最後の1回分だけです。</p>
-          <p>{usersOf(volumes)} が動いていれば止め、終わったら起動します。</p>
+          <p>{t("いまの中身は、はじめに「巻き戻す前」として保存します。残すのは、最後の1回分だけです。", "What is there now is first saved as \"Before restore\". Only the last one of these is kept.")}</p>
+          <p>{t(`${usersOf(volumes)} が動いていれば止め、終わったら起動します。`, `These are stopped if they run, and started again afterwards: ${usersOf(volumes)}.`)}</p>
         </>
       )}
       {error && <p class="error">{error}</p>}
       <div class="buttons">
         <button type="button" disabled={busy} onClick={onClose}>
-          {error ? "閉じる" : "やめる"}
+          {error ? t("閉じる", "Close") : t("やめる", "Cancel")}
         </button>
         <button
           type="button"
@@ -241,7 +245,7 @@ function RestoreDialog({ project, data, snapshot: s, onClose }: { project: strin
             })
           }
         >
-          この時点に戻す
+          {t("この時点に戻す", "Go back to this")}
         </button>
       </div>
     </Dialog>
@@ -251,12 +255,12 @@ function RestoreDialog({ project, data, snapshot: s, onClose }: { project: strin
 function RemoveSnapshotDialog({ project, snapshot: s, onClose }: { project: string; snapshot: SavedSnapshot; onClose: () => void }) {
   const [busy, error, run] = useBusy();
   return (
-    <Dialog title={`「${s.name}」を削除`} locked={busy} onClose={onClose}>
-      <p>保存したファイル({bytes(s.size)})を消します。元に戻せません。いまのボリュームには影響しません。</p>
+    <Dialog title={t(`「${s.name}」を削除`, `Remove "${s.name}"`)} locked={busy} onClose={onClose}>
+      <p>{t(`保存したファイル(${bytes(s.size)})を消します。元に戻せません。いまのボリュームには影響しません。`, `Deletes the saved files (${bytes(s.size)}). This cannot be undone. The current volumes are not affected.`)}</p>
       {error && <p class="error">{error}</p>}
       <div class="buttons">
         <button type="button" disabled={busy} onClick={onClose}>
-          やめる
+          {t("やめる", "Cancel")}
         </button>
         <button
           type="button"
@@ -269,7 +273,7 @@ function RemoveSnapshotDialog({ project, snapshot: s, onClose }: { project: stri
             })
           }
         >
-          削除する
+          {t("削除する", "Remove")}
         </button>
       </div>
     </Dialog>

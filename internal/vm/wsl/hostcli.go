@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/vm"
 )
 
@@ -81,7 +82,7 @@ func (b *Backend) IntegrateHost(ctx context.Context, network vm.Network, progres
 	c := b.HostCLI
 	docker := filepath.Join(c.BinDir, "docker.exe")
 	if !b.cliCurrent(docker) {
-		progress("docker CLI " + dockerVersion + " をダウンロードしています")
+		progress(i18n.T("docker CLI "+dockerVersion+" をダウンロードしています", "Downloading "+"docker CLI "+dockerVersion))
 		zipData, err := b.download(ctx, network, c.DockerURL, c.DockerSHA256)
 		if err != nil {
 			return scrubErr(err, network.ProxyURL)
@@ -101,7 +102,7 @@ func (b *Backend) IntegrateHost(ctx context.Context, network vm.Network, progres
 	if c.CredURL != "" {
 		helper := filepath.Join(c.BinDir, "docker-credential-wincred.exe")
 		if !installedVersion(helper, c.CredSHA256) {
-			progress("資格情報ヘルパーをダウンロードしています")
+			progress(i18n.T("資格情報ヘルパーをダウンロードしています", "Downloading the credential helper"))
 			exe, err := b.download(ctx, network, c.CredURL, c.CredSHA256)
 			if err != nil {
 				return scrubErr(err, network.ProxyURL)
@@ -118,7 +119,7 @@ func (b *Backend) IntegrateHost(ctx context.Context, network vm.Network, progres
 	compose := filepath.Join(c.PluginsDir, "docker-compose.exe")
 	if _, err := os.Stat(compose); errors.Is(err, os.ErrNotExist) {
 		// An existing plugin is the user's own; it is left alone.
-		progress("Docker Compose " + composeVersion + " をダウンロードしています")
+		progress(i18n.T("Docker Compose "+composeVersion+" をダウンロードしています", "Downloading "+"Docker Compose "+composeVersion))
 		exe, err := b.download(ctx, network, c.ComposeURL, c.ComposeSHA256)
 		if err != nil {
 			return scrubErr(err, network.ProxyURL)
@@ -128,13 +129,13 @@ func (b *Backend) IntegrateHost(ctx context.Context, network vm.Network, progres
 		}
 	}
 
-	progress("PATH に追加しています")
+	progress(i18n.T("PATH に追加しています", "Adding it to PATH"))
 	if err := addToUserPath(c.BinDir); err != nil {
 		return fmt.Errorf("add %s to PATH: %w", c.BinDir, err)
 	}
 
 	if ep := b.HostEndpoint(); ep != "" && ep != defaultPipe {
-		progress("docker context を作成しています")
+		progress(i18n.T("docker context を作成しています", "Creating the docker context"))
 		if err := b.ensureHostContext(ctx, docker, ep); err != nil {
 			return err
 		}
@@ -170,7 +171,7 @@ func (b *Backend) hostCommand(ctx context.Context, stdin []byte, name string, ar
 func (b *Backend) Login(ctx context.Context, server, username, password string) error {
 	docker := filepath.Join(b.HostCLI.BinDir, "docker.exe")
 	if _, err := os.Stat(docker); err != nil {
-		return errors.New("docker CLI がまだありません。先にセットアップを実行してください")
+		return errors.New(i18n.T("docker CLI がまだありません。先にセットアップを実行してください", "The docker CLI is not installed yet. Run the setup first"))
 	}
 	out, err := b.hostCommand(ctx, []byte(password), docker, "login", server, "--username", username, "--password-stdin")
 	if err != nil {
@@ -209,7 +210,7 @@ func (b *Backend) download(ctx context.Context, network vm.Network, rawURL, want
 		if network.ProxyURL != "" {
 			u, err := url.Parse(network.ProxyURL)
 			if err != nil {
-				return nil, errors.New("プロキシの URL が正しくありません")
+				return nil, errors.New(i18n.T("プロキシの URL が正しくありません", "The URL of the proxy is not valid"))
 			}
 			transport.Proxy = http.ProxyURL(u)
 		}

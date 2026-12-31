@@ -18,11 +18,13 @@ import (
 
 	"github.com/tricknotes/merry-desktop/internal/appinfo"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
+	"github.com/tricknotes/merry-desktop/internal/language"
 	"github.com/tricknotes/merry-desktop/internal/settings"
 )
 
-const usage = `使い方: merry <コマンド> [オプション]
+var usage = i18n.Lazy(`使い方: merry <コマンド> [オプション]
 
   ui       画面をブラウザで開く
   status   プロジェクトの状態を表示する
@@ -36,6 +38,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   env      環境変数の一覧と、値の取り出し方の設定
   link     別のリポジトリのプロジェクトを使うことを覚え、先に起動する
   clean    不要なものを表示し、-yes をつけると削除する
+  lang     表示する言語を確かめる、変える
   version  バージョンを表示する
 
 例
@@ -58,7 +61,45 @@ const usage = `使い方: merry <コマンド> [オプション]
 オプションは merry <コマンド> -h で表示します。status、wait、why、builds、snapshot、env、link、clean は -json で JSON を出力します。
 wait と why は、プロジェクト名を省くと、いまのフォルダのものを使います。
 wait の終了コードは、準備ができたら 0、失敗したら 1、時間切れなら 124 です。
-`
+`, `usage: merry <command> [options]
+
+  ui       open the window in a browser
+  status   show the state of the projects
+  up       check for missing environment variables, pass the values and run docker compose up
+  rebuild  build the image of a service again and replace only its containers
+  wait     wait until everything is ready; if a failure is certain, say why and stop
+  why      say why services do not work, with logs and missing environment variables
+  builds   show the build history, failed lines and slow steps
+  shell    run a shell or a command in a container
+  snapshot save the data in volumes and go back to it
+  env      list the environment variables and set where the values come from
+  link     remember that a project uses one of another repository, and start that first
+  clean    list unused resources; -yes removes them
+  lang     show or change the language
+  version  show the version
+
+examples
+  merry status shop                 show all services of shop
+  merry up                          start the Compose project of this folder
+  merry up && merry wait            start it and wait until it is ready
+  merry rebuild api                 build and replace only api
+  merry builds -failed              show the failed line and the output of the last failed build
+  merry shell api                   open a shell in the container of api
+  merry shell db -- psql -U postgres
+                                    run a command in the container of db
+  merry snapshot save before-migration
+                                    save the data in the volumes (merry snapshot restore before-migration goes back)
+  merry env set DB_PASSWORD 'pass show shop/db'
+                                    choose the command that prints a value (the value is not stored)
+  merry link portal idp             merry up of portal starts idp first
+  merry clean                       list unused resources (removes nothing)
+  merry clean -gone -yes            remove only what belongs to projects whose folder is gone
+  merry clean -project shop -stop   list the containers, volumes and so on of shop (-yes stops and removes them)
+
+merry <command> -h shows the options. status, wait, why, builds, snapshot, env, link and clean print JSON with -json.
+Without a project name, wait and why use the one of the current folder.
+wait exits with 0 when everything is ready, 1 on a failure and 124 when the time is up.
+`)
 
 // app is what the commands share.
 type app struct {
@@ -83,10 +124,6 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) == 0 {
-		fmt.Print(usage)
-		return nil
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -97,17 +134,24 @@ func run(args []string) error {
 	// The same files as the app, so that both know the same projects.
 	dir := filepath.Join(configDir, appinfo.ID)
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	store := &settings.Store{Path: filepath.Join(dir, "settings.json")}
+	saved, err := store.Load()
+	language.Use(saved.Language)
 	options := host.Options{DataDir: dir, OwnVM: appinfo.EngineName, Log: log}
 	a := &app{
 		board: host.NewManager(options),
 		envs:  host.NewEnvs(options),
-		store: &settings.Store{Path: filepath.Join(dir, "settings.json")},
+		store: store,
 		out:   os.Stdout,
 	}
-	if s, err := a.store.Load(); err == nil {
-		a.board.Prefer(s.Endpoint)
+	if err == nil {
+		a.board.Prefer(saved.Endpoint)
 	}
 
+	if len(args) == 0 {
+		fmt.Print(usage)
+		return nil
+	}
 	cmd, args := args[0], args[1:]
 	switch cmd {
 	case "ui":
@@ -134,6 +178,8 @@ func run(args []string) error {
 		return a.link(ctx, args)
 	case "clean":
 		return a.clean(ctx, args)
+	case "lang":
+		return a.lang(args)
 	case "version", "-version", "--version":
 		fmt.Println(appinfo.ID, appinfo.FullVersion())
 		return nil
@@ -141,7 +187,7 @@ func run(args []string) error {
 		fmt.Print(usage)
 		return nil
 	}
-	return fmt.Errorf("%q というコマンドはありません\n\n%s", cmd, usage)
+	return fmt.Errorf(i18n.T("%q というコマンドはありません\n\n%s", "There is no command %q\n\n%s"), cmd, usage)
 }
 
 func writeJSON(w io.Writer, v any) error {

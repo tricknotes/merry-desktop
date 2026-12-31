@@ -1,3 +1,4 @@
+import { list, locale, t } from "./i18n";
 import { call } from "./native";
 
 interface VolumeInfo {
@@ -33,7 +34,7 @@ function formatBytes(n: number): string {
 
 function empty(list: HTMLUListElement): void {
   const li = document.createElement("li");
-  li.textContent = "ありません";
+  li.textContent = t("ありません", "None");
   list.replaceChildren(li);
 }
 
@@ -56,17 +57,20 @@ function showVolumes(volumes: VolumeInfo[]): void {
     ...volumes.map((v) => {
       const li = document.createElement("li");
       const text = document.createElement("span");
-      text.textContent = v.project ? `${v.name} ・ プロジェクト ${v.project}` : v.name;
+      text.textContent = v.project ? t(`${v.name} ・ プロジェクト ${v.project}`, `${v.name} · project ${v.project}`) : v.name;
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "バックアップ";
+      button.textContent = t("バックアップ", "Back up");
       button.addEventListener("click", () =>
         busy(async () => {
-          messageEl.textContent = `${v.name} をバックアップしています…`;
+          messageEl.textContent = t(`${v.name} をバックアップしています…`, `Backing up ${v.name}…`);
           const r = await call<BackupResult>("BackupVolume", v.name);
-          let text = `${r.file}(${formatBytes(r.sizeBytes)})に保存しました。`;
+          let text = t(`${r.file}(${formatBytes(r.sizeBytes)})に保存しました。`, `Saved to ${r.file} (${formatBytes(r.sizeBytes)}).`);
           if (r.inUseBy.length > 0) {
-            text += `動いているコンテナ(${r.inUseBy.join("、")})が使っていたため、書き込み中のデータは含まれていないかもしれません。`;
+            text += t(
+              `動いているコンテナ(${list(r.inUseBy)})が使っていたため、書き込み中のデータは含まれていないかもしれません。`,
+              ` Running containers (${list(r.inUseBy)}) were using it, so data that was being written may be missing.`,
+            );
           }
           messageEl.textContent = text;
           showBackups(await call<VolumeBackup[]>("VolumeBackups"));
@@ -84,24 +88,24 @@ function showBackups(backups: VolumeBackup[]): void {
     ...backups.map((b) => {
       const li = document.createElement("li");
       const text = document.createElement("span");
-      text.textContent = `${b.file} ・ ${formatBytes(b.sizeBytes)} ・ ${new Date(b.modified).toLocaleString()}`;
+      text.textContent = [b.file, formatBytes(b.sizeBytes), new Date(b.modified).toLocaleString(locale())].join(t(" ・ ", " · "));
       const form = document.createElement("form");
       form.className = "inline";
       const input = document.createElement("input");
       input.value = b.volume;
       input.required = true;
-      input.ariaLabel = "復元先のボリューム";
+      input.ariaLabel = t("復元先のボリューム", "Volume to restore into");
       const button = document.createElement("button");
       button.type = "submit";
-      button.textContent = "復元";
+      button.textContent = t("復元", "Restore");
       form.append(input, button);
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         const volume = input.value.trim();
         busy(async () => {
-          messageEl.textContent = `${b.file} を ${volume} に復元しています…`;
+          messageEl.textContent = t(`${b.file} を ${volume} に復元しています…`, `Restoring ${b.file} into ${volume}…`);
           await call("RestoreVolume", b.file, volume);
-          messageEl.textContent = `${volume} に復元しました。`;
+          messageEl.textContent = t(`${volume} に復元しました。`, `Restored into ${volume}.`);
           showVolumes(await call<VolumeInfo[]>("Volumes"));
         });
       });

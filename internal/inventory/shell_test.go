@@ -75,7 +75,7 @@ func TestEngineShell(t *testing.T) {
 	docker("exec", name, "rm", "/bin/sh")
 	s = open("")
 	o = s.Read(5 * time.Second)
-	if o.Error != NoShell || !o.Ended || len(o.Data) != 0 {
+	if o.Error != ErrNoShell.Error() || !o.Ended || len(o.Data) != 0 {
 		t.Errorf("without a shell: %+v", o)
 	}
 	docker("stop", "-t", "0", name)

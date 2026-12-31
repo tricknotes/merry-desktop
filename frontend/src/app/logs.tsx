@@ -1,5 +1,6 @@
 // The logs of several containers in one stream (F-21, F-33).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { count, t } from "../i18n";
 import { api, type Container, type LogLine } from "./api";
 import { message, Spinner } from "./ui";
 
@@ -78,22 +79,22 @@ export function Logs({ containers, only }: { containers: Container[]; only?: str
     <div class="logs">
       <div class="tools">
         {names.length > 1 && (
-          <select aria-label="サービス" value={service} onChange={(e) => setService(e.currentTarget.value)}>
-            <option value="">すべてのサービス</option>
+          <select aria-label={t("サービス", "Service")} value={service} onChange={(e) => setService(e.currentTarget.value)}>
+            <option value="">{t("すべてのサービス", "All services")}</option>
             {names.map((n) => (
               <option value={n}>{n}</option>
             ))}
           </select>
         )}
-        <input type="search" placeholder="ログを絞り込む" aria-label="ログを絞り込む" value={text} onInput={(e) => setText(e.currentTarget.value)} />
+        <input type="search" placeholder={t("ログを絞り込む", "Filter the logs")} aria-label={t("ログを絞り込む", "Filter the logs")} value={text} onInput={(e) => setText(e.currentTarget.value)} />
         <label class="switch">
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.currentTarget.checked)} />
-          最新を追う
+          {t("最新を追う", "Follow")}
         </label>
-        <span class="muted">{shown.length} 行</span>
+        <span class="muted">{t(`${shown.length} 行`, count(shown.length, "line"))}</span>
       </div>
       {error && <p class="error">{error}</p>}
-      {!lines && !error && <Spinner>ログを読んでいます</Spinner>}
+      {!lines && !error && <Spinner>{t("ログを読んでいます", "Reading the logs")}</Spinner>}
       {lines && (
         <div
           class="log-lines"
@@ -106,7 +107,7 @@ export function Logs({ containers, only }: { containers: Container[]; only?: str
             if (bottom !== follow) setFollow(bottom);
           }}
         >
-          {rows.length === 0 && <p class="muted">{lines.length === 0 ? "まだ何も出力されていません。" : "一致する行がありません。"}</p>}
+          {rows.length === 0 && <p class="muted">{lines.length === 0 ? t("まだ何も出力されていません。", "Nothing was printed yet.") : t("一致する行がありません。", "No line matches.")}</p>}
           {rows.map((l) => (
             <div class={l.stderr ? "row stderr" : "row"} key={`${l.container}${l.time}${l.text}`}>
               <time title={l.time}>{clock(l.time)}</time>

@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/tricknotes/merry-desktop/internal/i18n"
 )
 
 // Helper is a container of the app's own that has one volume, to copy or empty
@@ -67,7 +69,7 @@ func (c *Client) Run(ctx context.Context, id string) error {
 	for _, l := range lines {
 		said = append(said, l.Text)
 	}
-	return errors.New(strings.TrimSpace(fmt.Sprintf("終了コード %d\n%s", out.StatusCode, strings.Join(said, "\n"))))
+	return errors.New(strings.TrimSpace(fmt.Sprintf(i18n.T("終了コード %d\n%s", "exit code %d\n%s"), out.StatusCode, strings.Join(said, "\n"))))
 }
 
 // ReadArchive returns a path of a container as a tar stream.
