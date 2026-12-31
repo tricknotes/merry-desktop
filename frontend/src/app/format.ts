@@ -1,4 +1,4 @@
-import type { Health, Kind, Port, Project } from "./api";
+import type { Health, Kind, Need, Port, Project } from "./api";
 
 export const HEALTH_LABEL: Record<Health, string> = {
   ok: "正常",
@@ -41,6 +41,9 @@ export function ago(time: string, now = Date.now()): string {
   if (s < 86400) return `${Math.floor(s / 3600)} 時間前`;
   return `${Math.floor(s / 86400)} 日前`;
 }
+
+/** What the project is linked to and cannot use now. */
+export const unmet = (p: Project): Need[] => p.needs.filter((n) => n.progress !== "ready");
 
 export const publicPorts = (ports: Port[]): Port[] => ports.filter((p) => p.public > 0);
 

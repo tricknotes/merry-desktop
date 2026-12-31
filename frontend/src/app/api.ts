@@ -98,6 +98,12 @@ export interface Folder {
   worktree: boolean;
   branch: string;
 }
+/** A project that another one is linked to (F-41). */
+export interface Need {
+  project: string;
+  progress: "ready" | "waiting" | "trouble" | "broken";
+  reason: string;
+}
 export interface Project {
   name: string;
   health: Health;
@@ -107,6 +113,8 @@ export interface Project {
   folder: Folder;
   volumes: string[];
   networks: string[];
+  needs: Need[];
+  neededBy: string[];
   lastUsed: string;
 }
 export interface Volume {
@@ -217,6 +225,11 @@ export const api = {
     call<{ ok: boolean; unknown: boolean; message: string }>("SetEnvSource", project, name, source),
   setEnvWith: (project: string, command: string) => call<void>("SetEnvWith", project, command),
   upProject: (project: string) => call<void>("UpProject", project),
+  linkProjects: (from: string, to: string) => call<void>("LinkProjects", from, to),
+  unlinkProjects: (from: string, to: string) => call<void>("UnlinkProjects", from, to),
+  startWithNeeds: (project: string) => call<void>("StartWithNeeds", project),
+  startWorkspace: (project: string) => call<void>("StartWorkspace", project),
+  stopWorkspace: (project: string) => call<void>("StopWorkspace", project),
   projectItems: (name: string) => call<Group>("ProjectItems", name),
   cleanupPlan: () => call<{ sections: Section[] }>("CleanupPlan"),
   remove: (items: Removal[]) => call<Removed[]>("Remove", items),

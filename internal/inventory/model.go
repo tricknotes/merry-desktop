@@ -43,6 +43,9 @@ type Project struct {
 	// also when no container uses them.
 	Volumes  []string `json:"volumes"`
 	Networks []string `json:"networks"`
+	// Needs are the projects this one is linked to, NeededBy the other way (F-41).
+	Needs    []Need   `json:"needs"`
+	NeededBy []string `json:"neededBy"`
 	// LastUsed is when a container last ran (now, if one runs). Zero if unknown.
 	LastUsed time.Time `json:"lastUsed"`
 }

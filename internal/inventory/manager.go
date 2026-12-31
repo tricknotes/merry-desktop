@@ -27,8 +27,10 @@ type Manager struct {
 	// an error: only what has containers is known.
 	Declared func(ctx context.Context, p Project) ([]Declared, error)
 	Known    *KnownStore
-	Log      *slog.Logger
-	Now      func() time.Time
+	// Links are the needs between projects. nil: there are none.
+	Links *LinkStore
+	Log   *slog.Logger
+	Now   func() time.Time
 
 	connecting sync.Mutex // one search for an engine at a time
 	mu         sync.Mutex
@@ -46,6 +48,7 @@ type connection struct {
 // Engine describes the connection for the windows.
 type Engine struct {
 	Connected bool              `json:"connected"`
+	ID        string            `json:"id"` // as docker info says
 	Endpoint  endpoint.Endpoint `json:"endpoint"`
 	Version   string            `json:"version"`
 	OS        string            `json:"os"`
@@ -207,7 +210,7 @@ func (m *Manager) Engine(ctx context.Context) Engine {
 		return Engine{Preferred: preferred, Error: err.Error()}
 	}
 	return Engine{
-		Connected: true, Endpoint: c.endpoint, Version: c.version.Version, OS: c.info.OperatingSystem,
+		Connected: true, ID: c.info.ID, Endpoint: c.endpoint, Version: c.version.Version, OS: c.info.OperatingSystem,
 		CPUs: c.info.NCPU, Memory: c.info.MemTotal, Preferred: preferred,
 	}
 }
@@ -226,13 +229,16 @@ func (m *Manager) Load(ctx context.Context) (Snapshot, error) {
 	return snap, err
 }
 
-func (m *Manager) build(ctx context.Context, c *connection, raw Raw) Snapshot {
+func (m *Manager) build(ctx context.Context, c *connection, raw Raw) (snap Snapshot) {
 	now := m.now()
 	if err := m.Known.Remember(c.info.ID, seenProjects(raw, now), now); err != nil {
 		m.log().Warn("remember projects", "err", err)
 	}
 	known := m.Known.Get(c.info.ID)
-	snap := Build(raw, known, now)
+	snap = Build(raw, known, now)
+	links := m.links(c)
+	addLinked(&snap, links, known)
+	defer func() { applyLinks(&snap, links) }()
 
 	dirsOf := func(p Project) []string { return union([]string{}, append([]string{p.Dir}, known[p.Name].Dirs...)) }
 	var ask []string

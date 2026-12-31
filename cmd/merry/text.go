@@ -56,6 +56,9 @@ func printStatus(a *app, snap inventory.Snapshot, all bool) {
 			fmt.Fprint(a.out, "(フォルダなし)")
 		}
 		fmt.Fprintln(a.out)
+		for _, u := range p.Unmet() {
+			fmt.Fprintf(a.out, "    ! %s\n", u)
+		}
 		var absent []string
 		for _, s := range p.Services {
 			if s.Absent {

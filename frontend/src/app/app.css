@@ -563,6 +563,39 @@ dialog .loading {
   margin-left: 10px;
   color: var(--muted);
 }
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.workspace {
+  display: grid;
+  gap: 10px;
+}
+.workspace header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.workspace .graph {
+  height: 300px;
+}
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.links li,
+.link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .conflicts {
   display: grid;
   gap: 8px;
