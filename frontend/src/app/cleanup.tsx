@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, type Group, type Item, type Section } from "./api";
 import { bytes, KIND_LABEL, shortDir } from "./format";
-import { countByKind, RemoveDialog, totalSize, type Picked } from "./remove";
+import { countByKind, KeptList, RemoveDialog, totalSize, type Picked } from "./remove";
 import { Check, Empty, message, Spinner } from "./ui";
 
 const keyOf = (i: Item): string => `${i.kind} ${i.id}`;
@@ -148,6 +148,7 @@ function GroupRow({ group: g, picked, set }: { group: Group; picked: Set<string>
           ))}
         </ul>
       )}
+      {open && <KeptList group={g} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Confirms and removes things (F-34).
 import { useEffect, useState } from "preact/hooks";
 import { on } from "../native";
-import { api, type Item, type Kind, type Removal, type Removed } from "./api";
+import { api, type Group, type Item, type Kind, type Removal, type Removed } from "./api";
 import { bytes, KIND_LABEL } from "./format";
 import { Dialog, message, Spinner } from "./ui";
 
@@ -19,14 +19,29 @@ export const countByKind = (items: Item[]): string =>
 
 export const totalSize = (items: Item[]): number => items.reduce((sum, i) => sum + Math.max(0, i.size), 0);
 
+/** What stays of a project, and who uses it. */
+export function KeptList({ group }: { group: Group }) {
+  if (!group.kept?.length) return null;
+  return (
+    <ul class="kept">
+      {group.kept.map((k) => (
+        <li>
+          {KIND_LABEL[k.kind]} <code>{k.name}</code> は残します({k.usedBy.join("、")} が使っています)
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Asks what of a project to remove. Data stays unless the user says so. */
 export function RemoveProjectDialog({ name, onClose }: { name: string; onClose: (removed: boolean) => void }) {
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const items = group?.items;
   const [error, setError] = useState("");
   const [withData, setWithData] = useState(false);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    api.projectItems(name).then((g) => setItems(g.items), (e) => setError(message(e)));
+    api.projectItems(name).then(setGroup, (e) => setError(message(e)));
   }, [name]);
   const data = items?.filter((i) => i.data) ?? [];
   const picked = (items ?? []).filter((i) => withData || !i.data).map((i) => ({ ...i, gone: "" }));
@@ -44,6 +59,7 @@ export function RemoveProjectDialog({ name, onClose }: { name: string; onClose: 
               ボリューム {data.length} 個のデータも消す(約 {bytes(totalSize(data))})
             </label>
           )}
+          <KeptList group={group!} />
         </>
       )}
       <div class="buttons">

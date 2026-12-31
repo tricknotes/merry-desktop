@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -225,6 +226,9 @@ func TestPlanProject(t *testing.T) {
 	if got := names(Section{Groups: []Group{g}}); !ok || !slices.Equal(got, []string{"done-web-1", "done_data"}) || !g.Items[0].Running {
 		t.Errorf("project = %v, %+v", got, g)
 	}
+	if len(g.Kept) != 1 || g.Kept[0].Name != "shared" || !slices.Equal(g.Kept[0].UsedBy, []string{"live-web-1"}) {
+		t.Errorf("kept = %+v", g.Kept)
+	}
 	if _, ok := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "typo", now); ok {
 		t.Error("a project that does not exist")
 	}
@@ -300,5 +304,53 @@ func TestStartOrder(t *testing.T) {
 	}
 	if len(got) != 3 || !slices.Equal(got[0], []string{"db", "cache"}) || got[1][0] != "api" || got[2][0] != "web" {
 		t.Errorf("order = %v", got)
+	}
+}
+
+func networks(names ...string) func(*dockerapi.Container, *dockerapi.ContainerDetail) {
+	return func(c *dockerapi.Container, _ *dockerapi.ContainerDetail) {
+		if err := json.Unmarshal([]byte(`{"NetworkSettings":{"Networks":{"`+strings.Join(names, `":{},"`)+`":{}}}}`), c); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func TestBridges(t *testing.T) {
+	var f fake
+	f.container("idp", "web", "running", "Up 1 day", "", networks("idp_default"))
+	f.container("portal", "web", "running", "Up 1 day", "", networks("portal_default", "idp_default")) // joins one: not a bridge
+	f.container("edge", "proxy", "running", "Up 1 day", "", networks("edge_default", "portal_default", "idp_default"))
+	f.container("", "proxy", "exited", "Exited (0) 1 day ago", "", networks("web", "portal_default", "idp_default", "bridge"))
+	for _, p := range []string{"idp", "portal", "edge"} {
+		f.raw.Networks = append(f.raw.Networks, dockerapi.Network{Name: p + "_default", Labels: map[string]string{labelProject: p}})
+	}
+	f.raw.Networks = append(f.raw.Networks, dockerapi.Network{Name: "web"}, dockerapi.Network{Name: "bridge"})
+	snap := Build(f.raw, nil, now)
+	if len(snap.Bridges) != 2 {
+		t.Fatalf("bridges = %+v", snap.Bridges)
+	}
+	for i, want := range []Bridge{{Container: "-proxy-1", Health: Stopped}, {Container: "edge-proxy-1", Project: "edge", Health: OK}} {
+		b := snap.Bridges[i]
+		if b.Container != want.Container || b.Project != want.Project || b.Health != want.Health || !slices.Equal(b.Projects, []string{"idp", "portal"}) {
+			t.Errorf("bridge = %+v", b)
+		}
+	}
+	for _, n := range snap.Networks {
+		if n.Name == "idp_default" && n.UsedBy[len(n.UsedBy)-1] != "idp-web-1" {
+			t.Errorf("its own container hides the others: %v", n.UsedBy)
+		}
+	}
+}
+
+// A network that a shared proxy joined cannot be removed, and the user should
+// know why it stays.
+func TestPlanProjectNamesWhoKeepsANetwork(t *testing.T) {
+	var f fake
+	f.container("shop", "web", "running", "Up 1 day", "", networks("shop_default"))
+	f.container("", "proxy", "running", "Up 1 day", "", networks("shop_default"))
+	f.raw.Networks = []dockerapi.Network{{ID: "n1", Name: "shop_default", Labels: map[string]string{labelProject: "shop"}}}
+	g, _ := PlanProject(Build(f.raw, nil, now), dockerapi.DiskUsage{}, "shop", now)
+	if len(g.Items) != 1 || len(g.Kept) != 1 || g.Kept[0].Kind != KindNetwork || !slices.Equal(g.Kept[0].UsedBy, []string{"-proxy-1"}) {
+		t.Errorf("items = %+v, kept = %+v", g.Items, g.Kept)
 	}
 }

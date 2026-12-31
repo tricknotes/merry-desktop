@@ -20,6 +20,8 @@ const (
 	With     State = "with"     // expected from Config.With; known at the start
 	Optional State = "optional" // the user said it is not needed
 	Missing  State = "missing"
+	// Unused: only services that are not to be started use it.
+	Unused State = "unused"
 )
 
 // Variable is a variable the Compose files use. It never holds the value.
@@ -28,8 +30,13 @@ type Variable struct {
 	State    State    `json:"state"`
 	Services []string `json:"services"`
 	// Required: docker compose refuses to start without it (${NAME:?...}).
-	Required bool   `json:"required"`
-	Command  string `json:"command"`
+	Required bool `json:"required"`
+	// BuildOnly: only the builds of the services use it.
+	BuildOnly bool `json:"buildOnly"`
+	// Later: it has no value, but the containers there are do not lack it. It
+	// is needed to make them again.
+	Later   bool   `json:"later"`
+	Command string `json:"command"`
 	// Suggestions are commands that look right for this variable.
 	Suggestions []string `json:"suggestions"`
 }
@@ -86,6 +93,7 @@ type use struct {
 	services   []string
 	required   bool
 	hasDefault bool
+	buildOnly  bool
 }
 
 func parse(out string, p Place, c Config) (View, error) {
@@ -125,7 +133,7 @@ func parse(out string, p Place, c Config) (View, error) {
 		v.Commands = append(v.Commands, passCommand(e))
 	}
 	for name, u := range uses {
-		x := Variable{Name: name, Services: u.services, Required: u.required, Command: c.Vars[name].Command, Suggestions: []string{}}
+		x := Variable{Name: name, Services: u.services, Required: u.required, BuildOnly: u.buildOnly, Command: c.Vars[name].Command, Suggestions: []string{}}
 		switch {
 		case x.Command != "":
 			x.State = Command
@@ -156,22 +164,29 @@ var reference = regexp.MustCompile(`\$(?:\$|\{?([A-Za-z_][A-Za-z0-9_]*)(:?[-+])?
 // `environment` without a value.
 func scan(services map[string]json.RawMessage) map[string]*use {
 	uses := map[string]*use{}
-	add := func(name, service string, hasDefault bool) {
+	add := func(name, service string, hasDefault, build bool) {
 		u := uses[name]
 		if u == nil {
-			u = &use{hasDefault: true}
+			u = &use{hasDefault: true, buildOnly: true}
 			uses[name] = u
 		}
 		u.hasDefault = u.hasDefault && hasDefault // one use without is enough
+		u.buildOnly = u.buildOnly && build
 		if !slices.Contains(u.services, service) {
 			u.services = append(u.services, service)
 			sort.Strings(u.services)
 		}
 	}
 	for service, raw := range services {
-		for _, m := range reference.FindAllStringSubmatch(string(raw), -1) {
-			if m[1] != "" {
-				add(m[1], service, m[2] != "")
+		var parts map[string]json.RawMessage
+		if json.Unmarshal(raw, &parts) != nil {
+			continue
+		}
+		for key, part := range parts {
+			for _, m := range reference.FindAllStringSubmatch(string(part), -1) {
+				if m[1] != "" {
+					add(m[1], service, m[2] != "", key == "build")
+				}
 			}
 		}
 		var s struct {
@@ -185,13 +200,13 @@ func scan(services map[string]json.RawMessage) map[string]*use {
 		if json.Unmarshal(s.Environment, &list) == nil {
 			for _, e := range list {
 				if ValidName(e) {
-					add(e, service, false)
+					add(e, service, false, false)
 				}
 			}
 		} else if json.Unmarshal(s.Environment, &table) == nil {
 			for name, value := range table {
 				if value == nil && ValidName(name) {
-					add(name, service, false)
+					add(name, service, false, false)
 				}
 			}
 		}

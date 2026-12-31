@@ -60,16 +60,25 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		return p
 	}
 
-	snap := Snapshot{Projects: []Project{}, Loose: []Container{}, Volumes: []Volume{}, Networks: []Network{}, Images: []Image{}}
+	snap := Snapshot{Projects: []Project{}, Loose: []Container{}, Volumes: []Volume{}, Networks: []Network{}, Bridges: []Bridge{}, Images: []Image{}}
 	volumeUsers, networkUsers, imageUsers := map[string][]string{}, map[string][]string{}, map[string][]string{}
 	networkProjects := map[string][]string{}
 	services := map[string]map[string][]Container{}
 	depends := map[string]map[string][]Dependency{}
 	hostNetwork := map[string]bool{}
+	projectOf := map[string]string{} // of a container
+	owner := map[string]string{}     // the project of a network
+	for _, n := range raw.Networks {
+		owner[n.Name] = n.Labels[labelProject]
+	}
 
 	for _, rc := range raw.Containers {
 		detail, inspected := raw.Details[rc.ID]
 		c := container(rc, detail, inspected)
+		projectOf[c.Name] = c.Project
+		if b, ok := bridge(c, owner); ok {
+			snap.Bridges = append(snap.Bridges, b)
+		}
 		imageUsers[rc.ImageID] = append(imageUsers[rc.ImageID], c.Name)
 		for _, m := range c.Mounts {
 			if m.Type == "volume" && !slices.Contains(volumeUsers[m.Name], c.Name) {
@@ -140,6 +149,10 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 		if net.Short == "" {
 			net.Short = n.Name
 		}
+		// Those from outside come first: they are the surprise.
+		sort.SliceStable(net.UsedBy, func(i, j int) bool {
+			return projectOf[net.UsedBy[i]] != net.Project && projectOf[net.UsedBy[j]] == net.Project
+		})
 		if net.Project != "" {
 			p := project(net.Project)
 			p.Networks = append(p.Networks, net.Name)
@@ -168,10 +181,27 @@ func Build(raw Raw, known map[string]Known, now time.Time) Snapshot {
 	}
 	sortProjects(snap.Projects)
 	sort.Slice(snap.Loose, func(i, j int) bool { return snap.Loose[i].Name < snap.Loose[j].Name })
+	sort.Slice(snap.Bridges, func(i, j int) bool { return snap.Bridges[i].Container < snap.Bridges[j].Container })
 	sort.Slice(snap.Volumes, func(i, j int) bool { return snap.Volumes[i].Name < snap.Volumes[j].Name })
 	sort.Slice(snap.Networks, func(i, j int) bool { return snap.Networks[i].Name < snap.Networks[j].Name })
 	sort.SliceStable(snap.Images, func(i, j int) bool { return snap.Images[i].Size > snap.Images[j].Size })
 	return snap
+}
+
+// bridge reports whether a container joins the networks that several other
+// projects made. One that joins those of a single project is a plain user of it.
+func bridge(c Container, owner map[string]string) (Bridge, bool) {
+	b := Bridge{ID: c.ID, Container: c.Name, Project: c.Project, Health: c.Health, Status: c.Status}
+	if b.Health == Done { // it is no job: nobody waits for its end
+		b.Health = Stopped
+	}
+	for _, n := range c.Networks {
+		if p := owner[n]; p != "" && p != c.Project && !slices.Contains(b.Projects, p) {
+			b.Projects = append(b.Projects, p)
+		}
+	}
+	sort.Strings(b.Projects)
+	return b, len(b.Projects) > 1 && !c.OneOff
 }
 
 func sortProjects(ps []Project) {
@@ -220,7 +250,7 @@ func container(rc dockerapi.Container, d dockerapi.ContainerDetail, inspected bo
 		ID: rc.ID, Name: rc.Name(), Project: rc.Labels[labelProject], Service: rc.Labels[labelService],
 		Image: rc.Image, ImageID: rc.ImageID, State: rc.State, Status: rc.Status,
 		OneOff: strings.EqualFold(rc.Labels[labelOneOff], "true"), Created: time.Unix(rc.Created, 0),
-		Restarts: d.RestartCount, Ports: ports(rc.Ports), Mounts: []Mount{}, Networks: []string{}, Tty: d.Config.Tty,
+		Restarts: d.RestartCount, Ports: ports(rc.Ports), Mounts: []Mount{}, Networks: []string{}, Tty: d.Config.Tty, env: d.Config.Env,
 	}
 	for _, m := range rc.Mounts {
 		c.Mounts = append(c.Mounts, Mount{Type: m.Type, Name: m.Name, Source: m.Source, Target: m.Destination, ReadOnly: !m.RW})

@@ -371,6 +371,7 @@ func (a *app) checkEnv(ctx context.Context, p project) error {
 var envStates = map[envs.State]string{
 	envs.Set: "✓ 環境変数か .env にある", envs.Default: "✓ Compose ファイルの既定値", envs.Command: "✓ コマンド",
 	envs.With: "… まとめて渡すコマンドから(起動のときに確かめる)", envs.Optional: "- なくてもよい", envs.Missing: "✗ 値がない",
+	envs.Unused: "- 作っていないサービスだけが使う",
 }
 
 func printEnv(out io.Writer, v envs.View) {

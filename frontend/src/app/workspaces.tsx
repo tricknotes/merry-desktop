@@ -1,7 +1,7 @@
 // Projects of several repositories that need each other (F-41).
 import { useState } from "preact/hooks";
-import { api, type Project, type Service, type Snapshot } from "./api";
-import { publicPorts } from "./format";
+import { api, type Bridge, type Project, type Service, type Snapshot } from "./api";
+import { HEALTH_LABEL, publicPorts } from "./format";
 import { Graph } from "./graph";
 import { go } from "./route";
 import { Empty, useBusy } from "./ui";
@@ -27,8 +27,18 @@ function groups(projects: Project[]): Project[][] {
   return out;
 }
 
+const down = (b: Bridge): boolean => b.health === "stopped" || b.health === "failed" || b.health === "done";
+
+/** What a bridge is called in the picture, where it must not be mixed up with a project. */
+const bridgeName = (b: Bridge): string => `${b.container}(コンテナ)`;
+
+/** A container between projects as one box of the picture. */
+function bridgeBox(b: Bridge): Service {
+  return { ...box(NO_PROJECT, []), name: bridgeName(b), health: b.health, reason: down(b) ? "ここを通る通信は届きません" : "" };
+}
+
 /** A project as one box of the picture. */
-function box(p: Project): Service {
+function box(p: Pick<Project, "name" | "health" | "needs">, bridges: Bridge[]): Service {
   return {
     name: p.name,
     health: p.health,
@@ -40,7 +50,10 @@ function box(p: Project): Service {
     image: "",
     containers: [],
     absent: false,
-    dependsOn: p.needs.map((n) => ({ service: n.project, condition: "service_started", missing: false })),
+    dependsOn: [
+      ...p.needs.map((n) => ({ service: n.project, condition: n.loop ? "loop" : "service_started", missing: false })),
+      ...bridges.filter((b) => b.projects.includes(p.name)).map((b) => ({ service: bridgeName(b), condition: "network", missing: false })),
+    ],
     ports: [],
     volumes: [],
     networks: [],
@@ -49,6 +62,8 @@ function box(p: Project): Service {
     blockedBy: [],
   };
 }
+
+const NO_PROJECT = { name: "", health: "ok" as const, needs: [] };
 
 function subtitle(p: Project): string {
   const made = p.services.filter((s) => !s.absent).length;
@@ -72,8 +87,9 @@ export function WorkspacesPage({ snap }: { snap: Snapshot }) {
         </Empty>
       )}
       {found.map((g) => (
-        <Workspace key={g[0].name} projects={g} />
+        <Workspace key={g[0].name} projects={g} bridges={snap.bridges} />
       ))}
+      {snap.bridges.length > 0 && <Bridges bridges={snap.bridges} />}
       <Connect snap={snap} busy={busy} connect={(from, to) => run(() => api.linkProjects(from, to))} />
       {error && (
         <p class="error" role="alert">
@@ -84,12 +100,39 @@ export function WorkspacesPage({ snap }: { snap: Snapshot }) {
   );
 }
 
-function Workspace({ projects }: { projects: Project[] }) {
+function Bridges({ bridges }: { bridges: Bridge[] }) {
+  return (
+    <section class="workspace">
+      <h2>プロジェクトをまたぐコンテナ</h2>
+      <p class="muted">
+        共有のリバースプロキシなど、いくつものプロジェクトのネットワークにつながっているコンテナです。どのプロジェクトがどれを使うかは分からないので、下で選んでください。
+      </p>
+      <ul class="links">
+        {bridges.map((b) => (
+          <li>
+            <span>
+              <b>{b.container}</b>({HEALTH_LABEL[b.health]})は {b.projects.join("、")} のネットワークにつながっています
+            </span>
+            {down(b) && <span class="cause">止まっているので、ここを通る通信は届きません</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Workspace({ projects, bridges }: { projects: Project[]; bridges: Bridge[] }) {
   const [busy, error, run] = useBusy();
   const running = (p: Project) => p.services.some((s) => s.containers.some((c) => ["running", "paused", "restarting"].includes(c.state)));
   const name = projects[0].name;
-  const picture: Project = { ...projects[0], services: projects.map(box) };
-  const sub = Object.fromEntries(projects.map((p) => [p.name, subtitle(p)]));
+  const inside = (b: Bridge) => b.projects.filter((x) => projects.some((p) => p.name === x)).length;
+  const between = bridges.filter((b) => inside(b) > 1);
+  const picture: Project = { ...projects[0], services: [...projects.map((p) => box(p, between)), ...between.map(bridgeBox)] };
+  const sub = Object.fromEntries([...projects.map((p) => [p.name, subtitle(p)]), ...between.map((b) => [bridgeName(b), `${inside(b)} つをまたぐ`])]);
+  const open = (id: string) => {
+    const name = id.slice(2);
+    if (name) go(between.some((b) => bridgeName(b) === name) ? "#/containers" : `#/project/${encodeURIComponent(name)}`);
+  };
   return (
     <section class="workspace">
       <header>
@@ -108,13 +151,13 @@ function Workspace({ projects }: { projects: Project[] }) {
           {error}
         </p>
       )}
-      <Graph project={picture} volumes={[]} selected="" onSelect={(id) => id && go(`#/project/${encodeURIComponent(id.slice(2))}`)} sub={sub} />
+      <Graph project={picture} volumes={[]} selected="" onSelect={open} sub={sub} />
       <ul class="links">
         {projects.flatMap((p) =>
           p.needs.map((n) => (
             <li>
               <span>
-                <b>{p.name}</b> は <b>{n.project}</b> を使う
+                <b>{p.name}</b> は <b>{n.project}</b> を使う{n.loop && <small>(互いに使うので、起動の順番には使いません)</small>}
               </span>
               {n.progress !== "ready" && <span class="cause">{n.reason}</span>}
               <button type="button" class="link" disabled={busy} aria-label={`${p.name} と ${n.project} のつながりを消す`} onClick={() => void run(() => api.unlinkProjects(p.name, n.project))}>

@@ -4,6 +4,7 @@
 package inventory
 
 import (
+	"slices"
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/folders"
@@ -28,6 +29,7 @@ type Snapshot struct {
 	Loose    []Container `json:"loose"`
 	Volumes  []Volume    `json:"volumes"`
 	Networks []Network   `json:"networks"`
+	Bridges  []Bridge    `json:"bridges"`
 	Images   []Image     `json:"images"`
 }
 
@@ -48,6 +50,20 @@ type Project struct {
 	NeededBy []string `json:"neededBy"`
 	// LastUsed is when a container last ran (now, if one runs). Zero if unknown.
 	LastUsed time.Time `json:"lastUsed"`
+}
+
+// Bridge is a container in the networks of several projects, such as a reverse
+// proxy they share. It is not in a Compose file of theirs, and what goes
+// through it stops with it.
+type Bridge struct {
+	ID        string `json:"id"`
+	Container string `json:"container"`
+	// Project is its own one, "" outside Compose.
+	Project string `json:"project"`
+	Health  Health `json:"health"`
+	Status  string `json:"status"`
+	// Projects are the others whose networks it is in.
+	Projects []string `json:"projects"`
 }
 
 // Containers returns the containers of all services.
@@ -125,7 +141,11 @@ type Container struct {
 	Tty      bool      `json:"tty"`
 
 	conflict *Conflict
+	env      []string
 }
+
+// HasEnv reports whether the container was made with a value for a variable.
+func (c Container) HasEnv(name string) bool { return slices.Contains(c.env, name) }
 
 // Active reports whether the container has a running process.
 func (c Container) Active() bool {

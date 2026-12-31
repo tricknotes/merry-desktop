@@ -40,11 +40,11 @@ func (s *Service) envPlace(ctx context.Context, project string) (inventory.Proje
 func (s *Service) ProjectEnv(project string) (envs.View, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), envTimeout)
 	defer cancel()
-	_, place, c, err := s.envPlace(ctx, project)
+	p, place, c, err := s.envPlace(ctx, project)
 	if err != nil {
 		return envs.View{}, err
 	}
-	return envs.Read(ctx, place, c)
+	return host.ReadFor(ctx, place, c, p)
 }
 
 // SetEnvSource chooses how a variable gets its value. A command is tried, and

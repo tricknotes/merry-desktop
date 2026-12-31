@@ -103,6 +103,8 @@ export interface Need {
   project: string;
   progress: "ready" | "waiting" | "trouble" | "broken";
   reason: string;
+  /** They need each other; this link does not decide which starts first. */
+  loop: boolean;
 }
 export interface Project {
   name: string;
@@ -150,7 +152,17 @@ export interface Snapshot {
   loose: Container[];
   volumes: Volume[];
   networks: Network[];
+  bridges: Bridge[];
   images: Image[];
+}
+/** A container in the networks of several projects, such as a shared proxy. */
+export interface Bridge {
+  id: string;
+  container: string;
+  project: string;
+  health: Health;
+  status: string;
+  projects: string[];
 }
 export interface Item {
   kind: Kind;
@@ -166,6 +178,8 @@ export interface Group {
   project: string;
   detail: string;
   items: Item[];
+  /** Not offered, because containers of others use them. */
+  kept: { kind: Kind; name: string; usedBy: string[] }[] | null;
 }
 export interface Section {
   id: string;
@@ -195,12 +209,12 @@ export interface LogLine {
   text: string;
 }
 
-export type EnvState = "set" | "default" | "command" | "with" | "optional" | "missing";
+export type EnvState = "set" | "default" | "command" | "with" | "optional" | "missing" | "unused";
 /** The variables of a project (internal/envs). Never holds a value. */
 export interface EnvView {
   with: string;
   withSuggestions: string[];
-  variables: { name: string; state: EnvState; services: string[]; required: boolean; command: string; suggestions: string[] }[];
+  variables: { name: string; state: EnvState; services: string[]; required: boolean; buildOnly: boolean; later: boolean; command: string; suggestions: string[] }[];
   commands: string[];
 }
 

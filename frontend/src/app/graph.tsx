@@ -136,7 +136,7 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
                 <path
                   class={`line ${l.kind}${broken ? " broken" : ""}${on ? "" : " dim"}`}
                   d={path(l.points)}
-                  marker-end={l.kind === "mount" ? undefined : "url(#arrow)"}
+                  marker-end={l.kind === "mount" || l.kind === "network" ? undefined : "url(#arrow)"}
                 />
               );
             })}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
+	"github.com/tricknotes/merry-desktop/internal/host"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -251,9 +252,9 @@ func (a *app) explain(ctx context.Context, r *report, p inventory.Project, check
 		var c envs.Config
 		if c, err = a.envs.Store.Get(place.Key); err == nil {
 			var v envs.View
-			if v, err = envs.Read(ctx, place, c); err == nil {
+			if v, err = host.ReadFor(ctx, place, c, p); err == nil {
 				for _, x := range v.Variables {
-					if x.State == envs.Missing {
+					if x.State == envs.Missing && !x.Later {
 						r.Missing = append(r.Missing, x)
 					}
 				}
