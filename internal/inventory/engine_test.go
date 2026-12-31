@@ -91,6 +91,15 @@ func TestEngineShop(t *testing.T) {
 			t.Errorf("%s = %s (%s), want %s", n, s.Health, s.Reason, want)
 		}
 	}
+	progress := map[string]Progress{}
+	for _, c := range Checks(p) {
+		progress[c.Service] = c.Progress
+	}
+	for n, want := range map[string]Progress{"gateway": Ready, "migrate": Ready, "mailer": Broken, "search": Trouble} {
+		if progress[n] != want {
+			t.Errorf("progress of %s = %s, want %s", n, progress[n], want)
+		}
+	}
 	if s := service(t, p, "search"); s.Containers[0].Output != "index is missing" || !slices.Equal(s.Affects, []string{"recommend"}) {
 		t.Errorf("search: output %q, affects %v", s.Containers[0].Output, s.Affects)
 	}

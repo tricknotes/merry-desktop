@@ -27,6 +27,8 @@ const usage = `使い方: merry <コマンド> [オプション]
   ui       画面をブラウザで開く
   status   プロジェクトの状態を表示する
   up       足りない環境変数を確かめ、値を渡して docker compose up する
+  wait     準備が終わるまで待つ。失敗が確かになったら、理由を表示して終わる
+  why      動かないサービスの理由を、ログや足りない環境変数とともに表示する
   env      環境変数の一覧と、値の取り出し方の設定
   clean    不要なものを表示し、-yes をつけると削除する
   version  バージョンを表示する
@@ -34,13 +36,16 @@ const usage = `使い方: merry <コマンド> [オプション]
 例
   merry status shop                 shop のサービスをすべて表示する
   merry up                          このフォルダの Compose プロジェクトを起動する
+  merry up && merry wait            起動し、準備が終わるまで待つ
   merry env set DB_PASSWORD 'pass show shop/db'
                                     値を出すコマンドを決める(値は保存しない)
   merry clean                       不要なものを表示する(消さない)
   merry clean -gone -yes            フォルダがなくなったプロジェクトのものだけを消す
   merry clean -project shop -stop   shop のコンテナやボリュームを表示する(-yes で停止して削除)
 
-オプションは merry <コマンド> -h で表示します。status と clean は -json で JSON を出力します。
+オプションは merry <コマンド> -h で表示します。status、wait、why、env、clean は -json で JSON を出力します。
+wait と why は、プロジェクト名を省くと、いまのフォルダのものを使います。
+wait の終了コードは、準備ができたら 0、失敗したら 1、時間切れなら 124 です。
 `
 
 // app is what the commands share.
@@ -99,6 +104,10 @@ func run(args []string) error {
 		return a.status(ctx, args)
 	case "up":
 		return a.up(ctx, args)
+	case "wait":
+		return a.wait(ctx, args)
+	case "why":
+		return a.why(ctx, args)
 	case "env":
 		return a.env(ctx, args)
 	case "clean":

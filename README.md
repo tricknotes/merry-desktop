@@ -32,13 +32,15 @@ tar xzf merry-*-linux-amd64.tar.gz merry && sudo install merry /usr/local/bin/
 
 merry ui                          # 画面をブラウザで開く
 merry up                          # 環境変数を確かめて docker compose up する
+merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
+merry why                         # 動かないサービスの理由、ログ、足りない環境変数
 merry status                      # プロジェクトの状態
 merry clean                       # 不要なものを表示する(消さない)
 merry clean -gone -yes            # フォルダがなくなったプロジェクトのものだけを消す
 merry clean -project shop -stop   # 使い終わったプロジェクトのもの(-yes で停止して削除)
 ```
 
-`status` と `clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
+`status`、`wait`、`why`、`env`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
 
 ### 環境変数と秘匿値
 

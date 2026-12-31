@@ -1,0 +1,298 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/tricknotes/merry-desktop/internal/envs"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
+)
+
+// How `merry wait` ends, besides 0.
+const (
+	exitBroken  exitCode = 1
+	exitTimeout exitCode = 124 // as timeout(1)
+)
+
+// report is what wait and why say about a project (F-39).
+type report struct {
+	Project string `json:"project"`
+	Dir     string `json:"dir"`
+	// Result is ready, broken or waiting (the time was up).
+	Result   inventory.Progress `json:"result"`
+	Services []finding          `json:"services"`
+	// Missing are the environment variables without a value.
+	Missing []envs.Variable `json:"missingVariables"`
+	// EnvError says why the variables are not known, if so.
+	EnvError string `json:"envError"`
+}
+
+type finding struct {
+	inventory.Check
+	Logs []logLine `json:"logs"`
+}
+
+type logLine struct {
+	Time   time.Time `json:"time"`
+	Stderr bool      `json:"stderr"`
+	Text   string    `json:"text"`
+}
+
+// choose returns the named project or, without a name, the one of the folder
+// the user is in.
+func choose(projects []inventory.Project, name, dir string) (inventory.Project, error) {
+	if name != "" {
+		i := slices.IndexFunc(projects, func(p inventory.Project) bool { return p.Name == name })
+		if i < 0 {
+			return inventory.Project{}, fmt.Errorf("プロジェクトがありません: %s(merry status で一覧を表示します)", name)
+		}
+		return projects[i], nil
+	}
+	for d := dir; ; d = filepath.Dir(d) {
+		var here []inventory.Project
+		for _, p := range projects {
+			if p.Dir == d && len(p.Services) > 0 {
+				here = append(here, p)
+			}
+		}
+		if len(here) == 1 {
+			return here[0], nil
+		}
+		if len(here) > 1 {
+			names := make([]string, len(here))
+			for i, p := range here {
+				names[i] = p.Name
+			}
+			return inventory.Project{}, fmt.Errorf("このフォルダのプロジェクトが複数あります。名前を指定してください: %s", strings.Join(names, ", "))
+		}
+		if filepath.Dir(d) == d {
+			return inventory.Project{}, errors.New("このフォルダのプロジェクトのコンテナがありません。merry up で起動するか、プロジェクト名を指定してください")
+		}
+	}
+}
+
+func (a *app) project(ctx context.Context, name string) (inventory.Project, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return inventory.Project{}, err
+	}
+	snap, err := a.board.Load(ctx)
+	if err != nil {
+		return inventory.Project{}, err
+	}
+	return choose(snap.Projects, name, dir)
+}
+
+// projectArgs parses options before and after an optional project name.
+func projectArgs(fs *flag.FlagSet, args []string) (string, error) {
+	if err := fs.Parse(args); err != nil {
+		return "", err
+	}
+	if fs.NArg() == 0 {
+		return "", nil
+	}
+	name := fs.Arg(0)
+	if err := fs.Parse(fs.Args()[1:]); err != nil {
+		return "", err
+	}
+	if fs.NArg() > 0 {
+		return "", fmt.Errorf("余分な引数があります: %s", strings.Join(fs.Args(), " "))
+	}
+	return name, nil
+}
+
+func (a *app) wait(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("wait", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "JSON で出力する")
+	limit := fs.Duration("timeout", 5*time.Minute, "待つ`時間`の上限")
+	tail := fs.Int("tail", 20, "失敗したサービスごとに表示するログの`行数`")
+	name, err := projectArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	p, err := a.project(ctx, name)
+	if err != nil {
+		return err
+	}
+	if !*asJSON {
+		fmt.Fprintf(os.Stderr, "%s の準備が終わるのを待っています…\n", p.Name)
+	}
+	var w inventory.Waiter
+	end := time.Now().Add(*limit)
+	for {
+		checks := inventory.Checks(p)
+		result := w.Next(checks, time.Now())
+		if result != inventory.Waiting || !time.Now().Before(end) {
+			r := report{Project: p.Name, Dir: p.Dir, Result: result}
+			if result != inventory.Ready {
+				a.explain(ctx, &r, p, checks, *tail)
+			} else {
+				r.Services, r.Missing = findings(checks), []envs.Variable{}
+			}
+			if err := a.print(r, *asJSON); err != nil {
+				return err
+			}
+			switch result {
+			case inventory.Broken:
+				return exitBroken
+			case inventory.Waiting:
+				return exitTimeout
+			}
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+		if p, err = a.project(ctx, p.Name); err != nil {
+			return err
+		}
+	}
+}
+
+func (a *app) why(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("why", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "JSON で出力する")
+	tail := fs.Int("tail", 20, "サービスごとに表示するログの`行数`")
+	name, err := projectArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	p, err := a.project(ctx, name)
+	if err != nil {
+		return err
+	}
+	checks := inventory.Checks(p)
+	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready}
+	for _, c := range checks {
+		if c.Progress == inventory.Broken || c.Progress == inventory.Trouble {
+			r.Result = inventory.Broken
+			break
+		}
+		if c.Progress == inventory.Waiting {
+			r.Result = inventory.Waiting
+		}
+	}
+	a.explain(ctx, &r, p, checks, *tail)
+	return a.print(r, *asJSON)
+}
+
+func findings(checks []inventory.Check) []finding {
+	out := make([]finding, len(checks))
+	for i, c := range checks {
+		out[i] = finding{Check: c, Logs: []logLine{}}
+	}
+	return out
+}
+
+// explain adds what helps to find the cause. What cannot be read is left out:
+// the state of the services is worth showing without it.
+func (a *app) explain(ctx context.Context, r *report, p inventory.Project, checks []inventory.Check, tail int) {
+	r.Services, r.Missing = findings(checks), []envs.Variable{}
+	for i := range r.Services {
+		f := &r.Services[i]
+		ids := f.Containers
+		if len(ids) == 0 && f.Progress != inventory.Ready { // it only looks fine now
+			for _, s := range p.Services {
+				if s.Name == f.Service {
+					for _, c := range s.Containers {
+						ids = append(ids, c.ID)
+					}
+				}
+			}
+		}
+		if len(ids) == 0 || tail <= 0 {
+			continue
+		}
+		lines, err := a.board.Logs(ctx, inventory.LogRequest{Containers: ids, Tail: tail})
+		if err != nil {
+			continue
+		}
+		for _, l := range lines[max(0, len(lines)-tail):] {
+			f.Logs = append(f.Logs, logLine{l.Time, l.Stderr, l.Text})
+		}
+	}
+	place, err := a.envs.Project(p, a.board.Engine(ctx).Endpoint)
+	if err == nil {
+		var c envs.Config
+		if c, err = a.envs.Store.Get(place.Key); err == nil {
+			var v envs.View
+			if v, err = envs.Read(ctx, place, c); err == nil {
+				for _, x := range v.Variables {
+					if x.State == envs.Missing {
+						r.Missing = append(r.Missing, x)
+					}
+				}
+			}
+		}
+	}
+	if err != nil {
+		r.EnvError = err.Error()
+	}
+}
+
+func (a *app) print(r report, asJSON bool) error {
+	if asJSON {
+		return writeJSON(a.out, r)
+	}
+	printReport(a.out, r)
+	return nil
+}
+
+var progressMarks = map[inventory.Progress]string{
+	inventory.Broken: "✗ 異常", inventory.Trouble: "✗ 異常", inventory.Waiting: "… 準備中",
+}
+
+func printReport(out io.Writer, r report) {
+	switch r.Result {
+	case inventory.Ready:
+		fmt.Fprintf(out, "✓ %s: すべてのサービスの準備ができています。\n", r.Project)
+	case inventory.Waiting:
+		fmt.Fprintf(out, "… %s: まだ準備中のサービスがあります。\n", r.Project)
+	default:
+		fmt.Fprintf(out, "✗ %s: このままでは準備が終わらないサービスがあります。\n", r.Project)
+	}
+	for _, f := range r.Services {
+		if f.Progress == inventory.Ready {
+			continue
+		}
+		fmt.Fprintf(out, "\n%s  %s: %s\n", progressMarks[f.Progress], f.Service, f.Reason)
+		if len(f.BlockedBy) > 0 {
+			fmt.Fprintf(out, "    先に調べるサービス: %s\n", strings.Join(f.BlockedBy, ", "))
+		}
+		if len(f.Affects) > 0 {
+			fmt.Fprintf(out, "    影響: %s\n", strings.Join(f.Affects, ", "))
+		}
+		if f.Output != "" {
+			fmt.Fprintf(out, "    healthcheck の出力:\n%s", indent(f.Output))
+		}
+		if len(f.Logs) > 0 {
+			fmt.Fprintln(out, "    ログ:")
+			for _, l := range f.Logs {
+				fmt.Fprint(out, indent(l.Text))
+			}
+		}
+	}
+	if len(r.Missing) > 0 {
+		fmt.Fprintln(out, "\n値のない環境変数(merry env で、値の取り出し方を決められます):")
+		for _, v := range r.Missing {
+			fmt.Fprintf(out, "    %s(%s)\n", v.Name, strings.Join(v.Services, ", "))
+		}
+	}
+	if r.EnvError != "" && r.Result != inventory.Ready {
+		fmt.Fprintf(out, "\n環境変数は調べられませんでした: %s\n", r.EnvError)
+	}
+}
+
+func indent(s string) string {
+	return "      " + strings.ReplaceAll(strings.TrimRight(s, "\n"), "\n", "\n      ") + "\n"
+}
