@@ -2,15 +2,22 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Project, Volume } from "./api";
 import { HEALTH_LABEL, publicPorts, shortImage } from "./format";
-import { draw, path, related, type Box } from "./layout";
+import { draw, path, related, spare, type Box } from "./layout";
 import { StateMark } from "./ui";
 
 const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export function Graph(props: { project: Project; volumes: Volume[]; selected: string; onSelect: (id: string) => void; sub?: Record<string, string> }) {
-  const { project, volumes, selected, onSelect } = props;
+  const { volumes, selected, onSelect } = props;
   // With sub, the boxes are projects, and it is the second line of each.
   const [showVolumes, setShowVolumes] = useState(!props.sub);
+  const [showSpare, setShowSpare] = useState(false);
+  const extra = useMemo(() => spare(props.project.services), [props.project]);
+  // One that is selected elsewhere on the page has to be in the picture.
+  const project = {
+    ...props.project,
+    services: props.project.services.filter((s) => showSpare || !extra.has(s.name) || `s:${s.name}` === selected),
+  };
   const [network, setNetwork] = useState("");
   const [hover, setHover] = useState("");
   // The layout only changes with the shape of the project, not with its state.
@@ -83,6 +90,12 @@ export function Graph(props: { project: Project; volumes: Volume[]; selected: st
           <label class="switch">
             <input type="checkbox" checked={showVolumes} onChange={(e) => setShowVolumes(e.currentTarget.checked)} />
             ボリューム
+          </label>
+        )}
+        {extra.size > 0 && (
+          <label class="switch" title={[...extra].join("、")}>
+            <input type="checkbox" checked={showSpare} onChange={(e) => setShowSpare(e.currentTarget.checked)} />
+            未作成のサービス {extra.size} 件
           </label>
         )}
         <span class="zoom">
