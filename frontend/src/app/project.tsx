@@ -7,6 +7,7 @@ import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
 import { RemoveProjectDialog } from "./remove";
 import { Empty, FolderLine, Ports, Spinner, State, StateMark, useBusy } from "./ui";
+import { Shell } from "./shell";
 import { upCommand } from "./format";
 import { go } from "./route";
 
@@ -29,9 +30,11 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const [selected, setSelected] = useState("");
   const [removing, setRemoving] = useState(false);
   const [busy, error, run, clear] = useBusy();
+  const [shell, setShell] = useState("");
   const [rebuilding, setRebuilding] = useState("");
   useEffect(() => {
     setSelected("");
+    setShell("");
     clear();
   }, [name]);
   const env = useEnv(name, !!project && project.services.length > 0);
@@ -127,7 +130,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {current === "graph" && (
             <div class="split">
               <Graph project={project} volumes={snap.volumes} selected={selected} onSelect={setSelected} />
-              {service && !service.absent && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} rebuild={rebuild} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
+              {service && !service.absent && <ServicePanel project={project} service={service} snap={snap} busy={busy} act={act} rebuild={rebuild} openShell={setShell} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
               {service?.absent && <AbsentPanel project={project} service={service} onSelect={(s) => setSelected(`s:${s}`)} onClose={() => setSelected("")} />}
               {selected.startsWith("v:") && <VolumePanel snap={snap} name={selected.slice(2)} onClose={() => setSelected("")} />}
             </div>
@@ -135,6 +138,9 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           {current === "logs" && <Logs containers={containers} />}
           {current === "table" && <Table project={project} />}
           {current === "env" && <Env project={project} env={env} />}
+          {shell && (
+            <Shell key={shell} title={shell} containers={project.services.find((s) => s.name === shell)?.containers ?? []} onClose={() => setShell("")} />
+          )}
         </>
       )}
     </div>
@@ -235,6 +241,7 @@ function ServicePanel(props: {
   busy: boolean;
   act: (a: Action, services: string[]) => void;
   rebuild: (service: string, freshVolumes: boolean) => Promise<void>;
+  openShell: (service: string) => void;
   onSelect: (service: string) => void;
   onClose: () => void;
 }) {
@@ -288,6 +295,9 @@ function ServicePanel(props: {
           onClick={() => void props.rebuild(s.name, freshVolumes)}
         >
           作り直す
+        </button>
+        <button type="button" disabled={!s.containers.some((c) => c.state === "running")} onClick={() => props.openShell(s.name)}>
+          シェル
         </button>
         <button type="button" aria-pressed={showLogs} onClick={() => setShowLogs(!showLogs)}>
           ログ

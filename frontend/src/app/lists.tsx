@@ -5,6 +5,7 @@ import { api, type Action, type Container, type Item, type Snapshot } from "./ap
 import { ago, bytes, known, shortImage } from "./format";
 import { Logs } from "./logs";
 import { RemoveDialog, type Picked } from "./remove";
+import { Shell } from "./shell";
 import { Check, Empty, Ports, StateMark, useBusy } from "./ui";
 
 interface Row {
@@ -109,9 +110,11 @@ const item = (i: Partial<Item> & Pick<Item, "kind" | "id" | "name">): Item => ({
 
 export function ContainersPage({ snap }: { snap: Snapshot }) {
   const [log, setLog] = useState<string>("");
+  const [shell, setShell] = useState<string>("");
   const [busy, error, run] = useBusy();
   const all: Container[] = [...snap.loose, ...snap.projects.flatMap((p) => p.services.flatMap((s) => s.containers))];
   const shown = all.find((c) => c.id === log);
+  const inside = all.find((c) => c.id === shell);
   const active = (c: Container) => c.state === "running" || c.state === "paused" || c.state === "restarting";
   const act = (c: Container, a: Action) => run(() => api.actOnContainer(c.id, a));
   return (
@@ -134,8 +137,11 @@ export function ContainersPage({ snap }: { snap: Snapshot }) {
             <code>{shortImage(c.image)}</code>,
             <Ports ports={c.ports} />,
             <span class="actions">
-              <button type="button" aria-pressed={log === c.id} onClick={() => setLog(log === c.id ? "" : c.id)}>
+              <button type="button" aria-pressed={log === c.id} onClick={() => (setShell(""), setLog(log === c.id ? "" : c.id))}>
                 ログ
+              </button>
+              <button type="button" aria-pressed={shell === c.id} disabled={c.state !== "running"} onClick={() => (setLog(""), setShell(c.id))}>
+                シェル
               </button>
               <button type="button" disabled={busy} onClick={() => act(c, active(c) ? "stop" : "start")}>
                 {active(c) ? "停止" : "起動"}
@@ -144,6 +150,7 @@ export function ContainersPage({ snap }: { snap: Snapshot }) {
           ],
         }))}
       />
+      {inside && <Shell key={shell} title={inside.name} containers={[inside]} onClose={() => setShell("")} />}
       {shown && (
         <section class="drawer" aria-label={`${shown.name} のログ`}>
           <header>

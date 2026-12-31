@@ -263,7 +263,9 @@ func main() {
 	// macOS: a click on the Dock icon when all windows are closed.
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { openMain() })
 
-	if err := app.Run(); err != nil {
+	err = app.Run()
+	service.CloseShells()
+	if err != nil {
 		log.Fatal(err)
 	}
 }

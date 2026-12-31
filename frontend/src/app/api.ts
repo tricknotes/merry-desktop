@@ -226,6 +226,12 @@ export const api = {
   setEnvWith: (project: string, command: string) => call<void>("SetEnvWith", project, command),
   upProject: (project: string) => call<void>("UpProject", project),
   rebuildService: (project: string, service: string, freshVolumes: boolean) => call<void>("RebuildService", project, service, freshVolumes),
+  /** The bytes of a shell are base64, as Go writes []byte. */
+  openShell: (container: string, user: string, cols: number, rows: number) => call<string>("OpenShell", container, user, cols, rows),
+  readShell: (id: string) => call<{ data: string; ended: boolean; exitCode: number; error: string }>("ReadShell", id),
+  writeShell: (id: string, data: string) => call<void>("WriteShell", id, data),
+  resizeShell: (id: string, cols: number, rows: number) => call<void>("ResizeShell", id, cols, rows),
+  closeShell: (id: string) => call<void>("CloseShell", id),
   linkProjects: (from: string, to: string) => call<void>("LinkProjects", from, to),
   unlinkProjects: (from: string, to: string) => call<void>("UnlinkProjects", from, to),
   startWithNeeds: (project: string) => call<void>("StartWithNeeds", project),

@@ -30,6 +30,7 @@ const usage = `使い方: merry <コマンド> [オプション]
   rebuild  サービスのイメージをビルドし直し、そのコンテナだけを入れ替える
   wait     準備が終わるまで待つ。失敗が確かになったら、理由を表示して終わる
   why      動かないサービスの理由を、ログや足りない環境変数とともに表示する
+  shell    コンテナの中でシェルかコマンドを動かす
   env      環境変数の一覧と、値の取り出し方の設定
   link     別のリポジトリのプロジェクトを使うことを覚え、先に起動する
   clean    不要なものを表示し、-yes をつけると削除する
@@ -40,6 +41,9 @@ const usage = `使い方: merry <コマンド> [オプション]
   merry up                          このフォルダの Compose プロジェクトを起動する
   merry up && merry wait            起動し、準備が終わるまで待つ
   merry rebuild api                 api だけをビルドし直して入れ替える
+  merry shell api                   api のコンテナでシェルを開く
+  merry shell db -- psql -U postgres
+                                    db のコンテナでコマンドを動かす
   merry env set DB_PASSWORD 'pass show shop/db'
                                     値を出すコマンドを決める(値は保存しない)
   merry link portal idp             portal の merry up で、先に idp を起動する
@@ -114,6 +118,8 @@ func run(args []string) error {
 		return a.wait(ctx, args)
 	case "why":
 		return a.why(ctx, args)
+	case "shell":
+		return a.shell(ctx, args)
 	case "env":
 		return a.env(ctx, args)
 	case "link":
