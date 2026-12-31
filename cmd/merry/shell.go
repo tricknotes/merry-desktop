@@ -133,7 +133,7 @@ func (a *app) shell(ctx context.Context, args []string) error {
 	if command == nil {
 		command = inventory.ShellCommand
 	}
-	cmd, err := host.DockerCommand(a.board.Engine(ctx).Endpoint, append(append(exe, c.ID), command...)...)
+	cmd, err := host.DockerCommand(context.WithoutCancel(ctx), a.board.Engine(ctx).Endpoint, append(append(exe, c.ID), command...)...)
 	if err != nil {
 		return fmt.Errorf("docker コマンドが見つかりません: %w", err)
 	}

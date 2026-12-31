@@ -7,6 +7,7 @@ Docker と Docker Compose の状態を図で見せ、不要なコンテナやボ
 
 - **図で分かる**: サービスを `depends_on` の順に並べ、何が壊れていて、どこに影響しているかを見せます。まだ起動していないサービスも出ます。
 - **迷わず消せる**: フォルダがなくなった(git worktree を消した)プロジェクトの残りだけを、はじめから選んであります。消してよいか分からないものは選びません。
+- **開発の手間を減らす**: 1 つのサービスだけの作り直し、コンテナのシェル、データベースのデータの保存と巻き戻し、負荷の推移、ビルドの失敗した行の表示ができます。
 - **リポジトリをまたいで見える**: 「portal は idp を使う」とつなぐと、1 枚の図になり、順番に起動できます。
 - **ターミナルからも使える**: `merry` コマンドで、同じ画面と同じ判定を使えます。
 
@@ -36,6 +37,7 @@ merry up                          # 環境変数を確かめて docker compose u
 merry rebuild api                 # api だけをビルドし直し、コンテナを入れ替える
 merry wait                        # 準備が終わるまで待つ(失敗したら、理由を出して終了コード 1)
 merry why                         # 動かないサービスの理由、ログ、足りない環境変数
+merry builds -failed              # 最後に失敗したビルドの行と出力
 merry shell api                   # api のコンテナでシェルを開く
 merry snapshot save 移行前         # ボリュームのデータを保存する
 merry snapshot restore 移行前      # 保存した時点に戻す
@@ -46,7 +48,7 @@ merry clean -gone -yes            # フォルダがなくなったプロジェ�
 merry clean -project shop -stop   # 使い終わったプロジェクトのもの(-yes で停止して削除)
 ```
 
-`status`、`wait`、`why`、`snapshot`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
+`status`、`wait`、`why`、`builds`、`snapshot`、`env`、`link`、`clean` は、`-json` をつけると JSON を出力します。Windows と macOS のアプリにも同じコマンドが入っています。
 
 ### 環境変数と秘匿値
 

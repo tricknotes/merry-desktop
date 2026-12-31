@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, type Action, type Holder, type Project, type Service, type Snapshot } from "./api";
 import { ago, bytes, known, publicPorts, unmet, shortDir, shortImage } from "./format";
 import { Graph } from "./graph";
+import { Builds } from "./builds";
 import { Data } from "./data";
 import { Env, useEnv } from "./env";
 import { Logs } from "./logs";
@@ -13,11 +14,12 @@ import { growing, lastOf, samplesOf, Sparkline, UsageCharts, useUsage } from "./
 import { upCommand } from "./format";
 import { go } from "./route";
 
-type Tab = "graph" | "logs" | "table" | "data" | "env";
+type Tab = "graph" | "logs" | "table" | "builds" | "data" | "env";
 const TABS: [Tab, string][] = [
   ["graph", "図"],
   ["logs", "ログ"],
   ["table", "表"],
+  ["builds", "ビルド"],
   ["data", "データ"],
   ["env", "環境変数"],
 ];
@@ -35,6 +37,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   const [busy, error, run, clear] = useBusy();
   const [shell, setShell] = useState("");
   const [rebuilding, setRebuilding] = useState("");
+  const [rebuilt, setRebuilt] = useState(false); // the error is from that
   useEffect(() => {
     setSelected("");
     setShell("");
@@ -54,13 +57,16 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
   }
   const containers = project.services.flatMap((s) => s.containers);
   const active = containers.some((c) => c.state === "running" || c.state === "paused" || c.state === "restarting");
-  const act = (action: Action, services: string[] = []) => run(() => api.actOnProject(name, services, action));
+  const act = (action: Action, services: string[] = []) => (setRebuilt(false), run(() => api.actOnProject(name, services, action)));
   const rebuild = async (service: string, freshVolumes: boolean) => {
     setRebuilding(service);
+    setRebuilt(true);
     await run(() => api.rebuildService(name, service, freshVolumes));
     setRebuilding("");
   };
   const service = project.services.find((s) => `s:${s.name}` === selected);
+  // The history has the rest of it (F-46).
+  const buildFailure = rebuilt ? /^.*failed to solve.*$/m.exec(error) : null;
   const missing = env.view?.variables.filter((v) => v.state === "missing").map((v) => v.name) ?? [];
   const current = (TABS.find(([t]) => t === tab)?.[0] ?? "graph") as Tab;
 
@@ -95,9 +101,15 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
       </header>
       {removing && <RemoveProjectDialog name={name} onClose={() => setRemoving(false)} />}
       {rebuilding && <Spinner>{rebuilding} を作り直しています。ビルドの間は、いまのコンテナが動き続けます…</Spinner>}
-      {error && (
+      {error && !(buildFailure && current === "builds") && (
         <p class="error" role="alert">
-          {error}
+          {buildFailure ? buildFailure[0] : error}
+          {buildFailure && (
+            <>
+              {" "}
+              <a href={`#/project/${encodeURIComponent(name)}/builds`}>失敗した行と出力を見る</a>
+            </>
+          )}
         </p>
       )}
       <Needs project={project} active={active} busy={busy} run={run} />
@@ -147,6 +159,7 @@ export function ProjectPage({ snap, name, tab }: { snap: Snapshot; name: string;
           )}
           {current === "logs" && <Logs containers={containers} />}
           {current === "table" && <Table project={project} />}
+          {current === "builds" && <Builds project={project} />}
           {current === "data" && <Data project={project} />}
           {current === "env" && <Env project={project} env={env} />}
           {shell && (

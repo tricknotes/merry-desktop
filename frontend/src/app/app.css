@@ -1300,3 +1300,67 @@ dialog progress {
   font-weight: 600;
   margin-bottom: 6px;
 }
+.builds,
+.build {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.source {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.source figcaption {
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 0.93em;
+}
+.source pre {
+  margin: 0;
+  padding: 8px 0;
+  overflow: auto;
+}
+.source pre span {
+  display: block;
+  padding: 0 14px;
+}
+.source pre span.failed {
+  background: var(--failed-soft);
+  box-shadow: inset 3px 0 var(--failed);
+}
+.source pre i {
+  display: inline-block;
+  width: 3em;
+  color: var(--muted);
+  font-style: normal;
+  user-select: none;
+}
+.source pre.output {
+  padding: 8px 14px;
+  max-height: 260px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.steps code {
+  overflow-wrap: anywhere;
+}
+.steps pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.steps .time {
+  width: 230px;
+  white-space: nowrap;
+}
+.steps .bar {
+  display: inline-block;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-1);
+}

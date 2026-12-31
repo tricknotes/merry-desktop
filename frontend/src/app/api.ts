@@ -229,6 +229,33 @@ export interface ProjectData {
   snapshots: SavedSnapshot[];
 }
 
+/** One entry of the build history (internal/builds). */
+export interface Build {
+  ref: string;
+  service: string;
+  name: string;
+  status: "running" | "completed" | "failed" | "canceled";
+  started: string;
+  seconds: number;
+  steps: number;
+  cached: number;
+  failure: {
+    message: string;
+    step: string;
+    file: string;
+    line: number;
+    source: { line: number; text: string; failed: boolean }[];
+    logs: string[];
+  } | null;
+}
+export interface BuildStep {
+  name: string;
+  seconds: number;
+  cached: boolean;
+  error: string;
+  log: string;
+}
+
 export const api = {
   app: () => call<App>("App"),
   engine: () => call<Engine>("Engine"),
@@ -261,6 +288,8 @@ export const api = {
   saveSnapshot: (project: string, name: string, volumes: string[]) => call<void>("SaveSnapshot", project, name, volumes),
   restoreSnapshot: (project: string, id: string) => call<void>("RestoreSnapshot", project, id),
   removeSnapshot: (project: string, id: string) => call<void>("RemoveSnapshot", project, id),
+  builds: (project: string) => call<Build[]>("Builds", project),
+  buildSteps: (ref: string) => call<BuildStep[]>("BuildSteps", ref),
   linkProjects: (from: string, to: string) => call<void>("LinkProjects", from, to),
   unlinkProjects: (from: string, to: string) => call<void>("UnlinkProjects", from, to),
   startWithNeeds: (project: string) => call<void>("StartWithNeeds", project),

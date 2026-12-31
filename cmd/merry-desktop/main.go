@@ -100,6 +100,7 @@ func main() {
 	board := host.NewManager(options)
 	service.Board = board
 	service.Envs = host.NewEnvs(options)
+	service.History = host.NewHistory(board)
 	if saved, err := store.Load(); err == nil {
 		board.Prefer(saved.Endpoint)
 	}

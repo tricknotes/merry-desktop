@@ -136,7 +136,8 @@ func runShell(ctx context.Context, script string, stdin io.Reader) (string, erro
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && ctx.Err() == nil {
 		if said := strings.TrimSpace(stderr.String()); said != "" {
-			lines := strings.Split(said, "\n") // the end has the reason
+			// The end has the reason. Compose puts empty lines between those of a build.
+			lines := slices.DeleteFunc(strings.Split(said, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" })
 			err = errors.New(strings.Join(lines[max(0, len(lines)-15):], "\n"))
 		}
 	}
