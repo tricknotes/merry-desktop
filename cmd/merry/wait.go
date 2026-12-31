@@ -29,6 +29,8 @@ type report struct {
 	// Result is ready, broken or waiting (the time was up).
 	Result   inventory.Progress `json:"result"`
 	Services []finding          `json:"services"`
+	// Absent are the services without a container, whether needed or not.
+	Absent []string `json:"absent"`
 	// Missing are the environment variables without a value.
 	Missing []envs.Variable `json:"missingVariables"`
 	// EnvError says why the variables are not known, if so.
@@ -135,7 +137,7 @@ func (a *app) wait(ctx context.Context, args []string) error {
 		checks := inventory.Checks(p)
 		result := w.Next(checks, time.Now())
 		if result != inventory.Waiting || !time.Now().Before(end) {
-			r := report{Project: p.Name, Dir: p.Dir, Result: result}
+			r := report{Project: p.Name, Dir: p.Dir, Result: result, Absent: absent(p)}
 			if result != inventory.Ready {
 				a.explain(ctx, &r, p, checks, *tail)
 			} else {
@@ -176,7 +178,7 @@ func (a *app) why(ctx context.Context, args []string) error {
 		return err
 	}
 	checks := inventory.Checks(p)
-	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready}
+	r := report{Project: p.Name, Dir: p.Dir, Result: inventory.Ready, Absent: absent(p)}
 	for _, c := range checks {
 		if c.Progress == inventory.Broken || c.Progress == inventory.Trouble {
 			r.Result = inventory.Broken
@@ -188,6 +190,16 @@ func (a *app) why(ctx context.Context, args []string) error {
 	}
 	a.explain(ctx, &r, p, checks, *tail)
 	return a.print(r, *asJSON)
+}
+
+func absent(p inventory.Project) []string {
+	out := []string{}
+	for _, s := range p.Services {
+		if s.Absent {
+			out = append(out, s.Name)
+		}
+	}
+	return out
 }
 
 func findings(checks []inventory.Check) []finding {
@@ -269,7 +281,11 @@ func printReport(out io.Writer, r report) {
 		if f.Progress == inventory.Ready {
 			continue
 		}
-		fmt.Fprintf(out, "\n%s  %s: %s\n", progressMarks[f.Progress], f.Service, f.Reason)
+		mark := progressMarks[f.Progress]
+		if f.Stopped {
+			mark = marks[inventory.Stopped]
+		}
+		fmt.Fprintf(out, "\n%s  %s: %s\n", mark, f.Service, f.Reason)
 		if len(f.BlockedBy) > 0 {
 			fmt.Fprintf(out, "    先に調べるサービス: %s\n", strings.Join(f.BlockedBy, ", "))
 		}
@@ -285,6 +301,9 @@ func printReport(out io.Writer, r report) {
 				fmt.Fprint(out, indent(l.Text))
 			}
 		}
+	}
+	if len(r.Absent) > 0 {
+		fmt.Fprintf(out, "\n未作成: %s\n", strings.Join(r.Absent, ", "))
 	}
 	if len(r.Missing) > 0 {
 		fmt.Fprintln(out, "\n値のない環境変数(merry env で、値の取り出し方を決められます):")

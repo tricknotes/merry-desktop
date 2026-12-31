@@ -48,6 +48,19 @@ func TestChecks(t *testing.T) {
 	}
 }
 
+func TestChecksTellStoppedFromFailed(t *testing.T) {
+	for _, tc := range []struct {
+		c    Container
+		want bool
+	}{
+		{ctr("exited", Done), true}, {ctr("exited", Stopped), true}, {ctr("exited", Failed), false}, {ctr("running", OK), false},
+	} {
+		if got := Checks(Project{Services: []Service{svc("a", tc.c)}})[0]; got.Stopped != tc.want {
+			t.Errorf("%s: %+v, want stopped = %v", tc.c.Health, got, tc.want)
+		}
+	}
+}
+
 func TestChecksPutCausesFirst(t *testing.T) {
 	bad := ctr("exited", Failed)
 	got := Checks(Project{Services: []Service{

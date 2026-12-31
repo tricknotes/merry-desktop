@@ -113,7 +113,7 @@ func run(args []string) error {
 	case "clean":
 		return a.clean(ctx, args)
 	case "version", "-version", "--version":
-		fmt.Println(appinfo.ID, appinfo.Version)
+		fmt.Println(appinfo.ID, appinfo.FullVersion())
 		return nil
 	case "help", "-h", "--help":
 		fmt.Print(usage)

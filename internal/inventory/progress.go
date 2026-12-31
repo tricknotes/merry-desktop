@@ -23,6 +23,8 @@ type Check struct {
 	Progress Progress `json:"progress"`
 	Reason   string   `json:"reason"`
 	Output   string   `json:"output"` // of the last failed healthcheck
+	// Stopped tells a service that was stopped or ended from one that failed.
+	Stopped bool `json:"stopped"`
 	// Affects are the services that depend on this one, directly or not.
 	Affects []string `json:"affects"`
 	// BlockedBy are the services it depends on that are in trouble themselves.
@@ -71,10 +73,11 @@ func Checks(p Project) []Check {
 				}
 				if worse(progress, c.Progress) {
 					c.Progress, c.Reason, c.Output = progress, reason, ctr.Output
+					c.Stopped = progress == Broken && (ctr.Health == Done || ctr.Health == Stopped)
 				}
 			}
 			if down && !s.Absent && !hasRegular(s) {
-				c.Progress, c.Reason = Broken, s.Reason
+				c.Progress, c.Reason, c.Stopped = Broken, s.Reason, true
 			}
 			if c.Progress == Ready && s.Health == Starting { // a job that runs
 				c.Progress, c.Reason = Waiting, s.Reason

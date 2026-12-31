@@ -36,7 +36,7 @@ type RemoveProgress struct {
 // App is the first call of the window: it also shows that the window works.
 func (s *Service) App() App {
 	slog.Info("window ready")
-	return App{Name: appinfo.DisplayName, Version: appinfo.Version, OS: runtime.GOOS, VM: s.Controller != nil}
+	return App{Name: appinfo.DisplayName, Version: appinfo.FullVersion(), OS: runtime.GOOS, VM: s.Controller != nil}
 }
 
 // Engine connects to an engine if needed and describes it (F-30).
