@@ -31,11 +31,14 @@ func TestLocal(t *testing.T) {
 	mustWrite(t, filepath.Join(tree, ".git"), "gitdir: "+filepath.Join(mainDir, ".git", "worktrees", "feat")+"\n")
 	mustWrite(t, filepath.Join(tree, "docker", "compose.yml"), "services: {}\n")
 
-	if got, want := Local(mainDir), (Info{State: Exists, Repo: mainDir, Branch: "main"}); got != want {
+	if got, want := Local(mainDir), (Info{State: Exists, Top: mainDir, Repo: mainDir, Branch: "main"}); got != want {
 		t.Errorf("main = %+v, want %+v", got, want)
 	}
-	if got, want := Local(filepath.Join(tree, "docker")), (Info{State: Exists, Repo: mainDir, Worktree: true, Branch: "feature/x"}); got != want {
+	if got, want := Local(filepath.Join(tree, "docker")), (Info{State: Exists, Top: tree, Repo: mainDir, Worktree: true, Branch: "feature/x"}); got != want {
 		t.Errorf("worktree = %+v, want %+v", got, want)
+	}
+	if got, want := Local(filepath.Join(tree, "docker")).Shared(filepath.Join(tree, "docker")), mainDir+"/docker"; got != want {
+		t.Errorf("shared name = %q, want %q", got, want)
 	}
 	if got := Local(filepath.Join(root, "gone", "deep")); got.State != Missing {
 		t.Errorf("deleted folder = %+v", got)
@@ -81,10 +84,10 @@ func TestWSL(t *testing.T) {
 		},
 	}
 	got := w.Look(context.Background(), dirs)
-	if want := (Info{State: Exists, Repo: dirs[0], Branch: "main", Distro: "Ubuntu"}); got[dirs[0]] != want {
+	if want := (Info{State: Exists, Top: dirs[0], Repo: dirs[0], Branch: "main", Distro: "Ubuntu"}); got[dirs[0]] != want {
 		t.Errorf("app = %+v", got[dirs[0]])
 	}
-	if want := (Info{State: Exists, Repo: dirs[0], Worktree: true, Branch: "wt", Distro: "Ubuntu"}); got[dirs[1]] != want {
+	if want := (Info{State: Exists, Top: dirs[1], Repo: dirs[0], Worktree: true, Branch: "wt", Distro: "Ubuntu"}); got[dirs[1]] != want {
 		t.Errorf("worktree = %+v", got[dirs[1]])
 	}
 	if got[dirs[2]].State != Missing || got[dirs[3]].State != Unknown {

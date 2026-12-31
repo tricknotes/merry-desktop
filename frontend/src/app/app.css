@@ -1122,3 +1122,52 @@ dialog progress {
   padding: 2px 0;
   overflow-wrap: anywhere;
 }
+
+.env form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.env form input:not([type="checkbox"]) {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+.env .with {
+  align-items: end;
+  margin-bottom: 16px;
+}
+.env .with label {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+}
+.env .with input:not([type="checkbox"]) {
+  flex: none;
+}
+.env .link {
+  display: block;
+  margin-top: 4px;
+  text-align: left;
+}
+.env .optional {
+  white-space: nowrap;
+}
+.env td.bad {
+  color: var(--failed);
+}
+.env pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.env > .actions {
+  margin-top: 16px;
+}

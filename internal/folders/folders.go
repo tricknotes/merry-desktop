@@ -25,6 +25,8 @@ type Info struct {
 	State State `json:"state"`
 	// Repo is the main checkout of the git repository the folder is in.
 	Repo string `json:"repo"`
+	// Top is the checkout the folder is in: Repo, or the linked worktree.
+	Top string `json:"-"`
 	// Worktree is true when the folder is in a linked worktree (git worktree add).
 	Worktree bool `json:"worktree"`
 	// Branch is the checked out branch; empty when detached or not in git.
@@ -42,7 +44,7 @@ func Local(dir string) Info {
 	switch {
 	case err == nil && st.IsDir():
 		info := Info{State: Exists}
-		info.Repo, info.Worktree, info.Branch = gitInfo(dir)
+		info.Top, info.Repo, info.Worktree, info.Branch = gitInfo(dir)
 		return info
 	case errors.Is(err, fs.ErrNotExist) && trustMissing(existingAncestor(dir)):
 		return Info{State: Missing}
@@ -95,33 +97,33 @@ func isMountParent(p string) bool {
 }
 
 // gitInfo finds the repository of dir by reading .git, without running git.
-func gitInfo(dir string) (repo string, worktree bool, branch string) {
+func gitInfo(dir string) (top, repo string, worktree bool, branch string) {
 	for d := dir; ; d = filepath.Dir(d) {
 		dot := filepath.Join(d, ".git")
 		st, err := os.Lstat(dot)
 		if err == nil && st.IsDir() {
-			return d, false, readBranch(dot)
+			return d, d, false, readBranch(dot)
 		}
 		if err == nil {
 			data, err := os.ReadFile(dot)
 			if err != nil {
-				return "", false, ""
+				return "", "", false, ""
 			}
 			gitdir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir: ")
 			if !ok {
-				return "", false, ""
+				return "", "", false, ""
 			}
 			if !filepath.IsAbs(gitdir) {
 				gitdir = filepath.Join(d, gitdir)
 			}
 			main, linked := mainCheckout(gitdir)
 			if !linked {
-				return d, false, readBranch(gitdir) // a submodule
+				return d, d, false, readBranch(gitdir) // a submodule
 			}
-			return main, true, readBranch(gitdir)
+			return d, main, true, readBranch(gitdir)
 		}
 		if filepath.Dir(d) == d {
-			return "", false, ""
+			return "", "", false, ""
 		}
 	}
 }
@@ -149,4 +151,18 @@ func readBranch(gitdir string) string {
 		return ""
 	}
 	return branch
+}
+
+// Shared names the folder the same for all worktrees of a repository.
+func (i Info) Shared(dir string) string {
+	name := dir
+	if i.Repo != "" && i.Top != "" {
+		if rest, ok := strings.CutPrefix(filepath.ToSlash(dir), filepath.ToSlash(i.Top)); ok {
+			name = i.Repo + rest
+		}
+	}
+	if i.Distro != "" {
+		return "wsl:" + i.Distro + ":" + name
+	}
+	return name
 }

@@ -26,11 +26,16 @@ const usage = `使い方: merry <コマンド> [オプション]
 
   ui       画面をブラウザで開く
   status   プロジェクトの状態を表示する
+  up       足りない環境変数を確かめ、値を渡して docker compose up する
+  env      環境変数の一覧と、値の取り出し方の設定
   clean    不要なものを表示し、-yes をつけると削除する
   version  バージョンを表示する
 
 例
   merry status shop                 shop のサービスをすべて表示する
+  merry up                          このフォルダの Compose プロジェクトを起動する
+  merry env set DB_PASSWORD 'pass show shop/db'
+                                    値を出すコマンドを決める(値は保存しない)
   merry clean                       不要なものを表示する(消さない)
   merry clean -gone -yes            フォルダがなくなったプロジェクトのものだけを消す
   merry clean -project shop -stop   shop のコンテナやボリュームを表示する(-yes で停止して削除)
@@ -41,6 +46,7 @@ const usage = `使い方: merry <コマンド> [オプション]
 // app is what the commands share.
 type app struct {
 	board *inventory.Manager
+	envs  *host.Envs
 	store *settings.Store
 	out   io.Writer
 }
@@ -49,6 +55,10 @@ func main() {
 	if err := run(os.Args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
+		}
+		var code exitCode
+		if errors.As(err, &code) {
+			os.Exit(int(code)) // the command has said why
 		}
 		fmt.Fprintln(os.Stderr, "merry:", err)
 		os.Exit(1)
@@ -70,8 +80,10 @@ func run(args []string) error {
 	// The same files as the app, so that both know the same projects.
 	dir := filepath.Join(configDir, appinfo.ID)
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	options := host.Options{DataDir: dir, OwnVM: appinfo.EngineName, Log: log}
 	a := &app{
-		board: host.NewManager(host.Options{DataDir: dir, OwnVM: appinfo.EngineName, Log: log}),
+		board: host.NewManager(options),
+		envs:  host.NewEnvs(options),
 		store: &settings.Store{Path: filepath.Join(dir, "settings.json")},
 		out:   os.Stdout,
 	}
@@ -85,6 +97,10 @@ func run(args []string) error {
 		return a.ui(ctx, args)
 	case "status":
 		return a.status(ctx, args)
+	case "up":
+		return a.up(ctx, args)
+	case "env":
+		return a.env(ctx, args)
 	case "clean":
 		return a.clean(ctx, args)
 	case "version", "-version", "--version":

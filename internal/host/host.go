@@ -35,23 +35,9 @@ type Options struct {
 // NewManager returns a board for this machine.
 func NewManager(o Options) *inventory.Manager {
 	finder := endpoint.NewFinder()
-	var w *folders.WSL
-	if runtime.GOOS == "windows" || folders.InWSL() {
-		runner := wsl.ExecRunner{}
-		w = &folders.WSL{
-			List: func(ctx context.Context) ([]folders.Distro, error) { return wsl.UserDistros(ctx, runner, o.OwnVM) },
-			Run: func(ctx context.Context, distro, script string, args ...string) (string, error) {
-				res, err := runner.RunWith(ctx, wsl.RunOptions{Stdin: []byte(script)},
-					append([]string{"--distribution", distro, "--exec", "sh", "-s", "--"}, args...)...)
-				if err == nil && res.ExitCode != 0 {
-					err = errors.New(strings.TrimSpace(res.Stderr))
-				}
-				return res.Stdout, err
-			},
-		}
-		if runtime.GOOS == "windows" {
-			finder.Distros = func(ctx context.Context) []string { return wsl.EngineDistros(ctx, runner, o.OwnVM) }
-		}
+	w := o.wsl()
+	if w != nil && runtime.GOOS == "windows" {
+		finder.Distros = func(ctx context.Context) []string { return wsl.EngineDistros(ctx, wsl.ExecRunner{}, o.OwnVM) }
 	}
 	looker := folders.NewLooker(w)
 	m := &inventory.Manager{
@@ -69,6 +55,25 @@ func NewManager(o Options) *inventory.Manager {
 		return &inventory.Places{Dirs: dirs, Complete: complete}
 	}
 	return m
+}
+
+// wsl reaches the WSL distros of this machine, nil if it has none.
+func (o Options) wsl() *folders.WSL {
+	if runtime.GOOS != "windows" && !folders.InWSL() {
+		return nil
+	}
+	runner := wsl.ExecRunner{}
+	return &folders.WSL{
+		List: func(ctx context.Context) ([]folders.Distro, error) { return wsl.UserDistros(ctx, runner, o.OwnVM) },
+		Run: func(ctx context.Context, distro, script string, args ...string) (string, error) {
+			res, err := runner.RunWith(ctx, wsl.RunOptions{Stdin: []byte(script)},
+				append([]string{"--distribution", distro, "--exec", "sh", "-s", "--"}, args...)...)
+			if err == nil && res.ExitCode != 0 {
+				err = errors.New(strings.TrimSpace(res.Stderr))
+			}
+			return res.Stdout, err
+		},
+	}
 }
 
 // find names the app's own VM, and leaves out its address for the docker CLI.

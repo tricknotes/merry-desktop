@@ -117,14 +117,19 @@ func findDocker() (string, error) {
 	if err == nil || runtime.GOOS != "darwin" {
 		return path, err
 	}
-	places := []string{"/opt/homebrew/bin", "/usr/local/bin"}
-	if home, herr := os.UserHomeDir(); herr == nil {
-		places = append(places, filepath.Join(home, ".rd", "bin"), filepath.Join(home, ".docker", "bin"))
-	}
-	for _, dir := range places {
+	for _, dir := range toolDirs() {
 		if p, perr := exec.LookPath(filepath.Join(dir, "docker")); perr == nil {
 			return p, nil
 		}
 	}
 	return "", err
+}
+
+// toolDirs are the folders where macOS tools are installed.
+func toolDirs() []string {
+	dirs := []string{"/opt/homebrew/bin", "/usr/local/bin"}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".rd", "bin"), filepath.Join(home, ".docker", "bin"))
+	}
+	return dirs
 }
