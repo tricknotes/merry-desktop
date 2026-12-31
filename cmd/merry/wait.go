@@ -278,15 +278,18 @@ var progressMarks = map[inventory.Progress]string{
 }
 
 func printReport(out io.Writer, r report) {
-	switch r.Result {
-	case inventory.Ready:
+	unmet := (inventory.Project{Needs: r.Needs}).Unmet()
+	switch {
+	case r.Result == inventory.Ready && len(unmet) > 0:
+		fmt.Fprintf(out, "! %s: このプロジェクトのサービスは準備ができていますが、依存先の準備ができていません。\n", r.Project)
+	case r.Result == inventory.Ready:
 		fmt.Fprintf(out, "✓ %s: すべてのサービスの準備ができています。\n", r.Project)
-	case inventory.Waiting:
+	case r.Result == inventory.Waiting:
 		fmt.Fprintf(out, "… %s: まだ準備中のサービスがあります。\n", r.Project)
 	default:
 		fmt.Fprintf(out, "✗ %s: このままでは準備が終わらないサービスがあります。\n", r.Project)
 	}
-	for _, u := range (inventory.Project{Needs: r.Needs}).Unmet() {
+	for _, u := range unmet {
 		fmt.Fprintf(out, "\n! %s\n", u)
 	}
 	for _, f := range r.Services {
