@@ -62,7 +62,7 @@ docker compose run --rm builder make build  # ビルドだけ
 | `internal/engineapi/` | Engine API の中継、バインドマウントのパス変換、コンテナへのプロキシの受け渡し |
 | `internal/diag/` | 診断レポートの zip と、秘密情報の除去 |
 | `internal/settings/`、`internal/applog/` | アプリの設定(JSON)とログファイル |
-| `internal/appinfo/` | アプリ名などの名前。アプリ名が決まったら、ここだけを変える |
+| `internal/appinfo/` | アプリ名などの名前 |
 | `internal/appservice/` | 画面から呼ぶメソッド。アプリ(Wails)と開発用 UI(HTTP)で共通 |
 | `internal/devui/` | 開発用 UI の HTTP サーバー(`merry-dev ui`) |
 | `frontend/` | 設定ウィンドウとセットアップウィンドウ(Vite + TypeScript) |
