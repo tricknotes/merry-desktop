@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/tricknotes/merry-desktop/internal/envs"
 	"github.com/tricknotes/merry-desktop/internal/host"
+	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
 const rebuildUsage = `使い方: merry rebuild [-f ファイル] [-fresh-volumes] サービス...
@@ -41,11 +44,58 @@ func (a *app) rebuild(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	cmd := p.place.Compose(host.RebuildArgs(services, a.scale(ctx, p.place), fresh)...)
+	before := a.running(ctx, p.place)
+	cmd := p.place.Compose(host.RebuildArgs(services, host.Scale(before), fresh)...)
 	if err = attached(envs.Script(p.place, p.config, p.view, skip, true, cmd...)); err != nil {
-		a.explainUp(ctx, p.place)
+		if s := a.unknown(ctx, p.place, services); s != "" {
+			fmt.Fprintf(os.Stderr, "\n✗ Compose ファイルに %s というサービスはありません\n", s)
+		} else if !a.explainUp(ctx, p.place) {
+			explainRebuild(os.Stderr, before, a.running(ctx, p.place), services)
+		}
 	}
 	return err
+}
+
+// unknown returns the first service that the Compose files do not have, of any
+// profile, or "".
+func (a *app) unknown(ctx context.Context, p envs.Place, services []string) string {
+	out, err := output(ctx, p, p.Compose("--profile", "*", "config", "--no-interpolate", "--services"))
+	if err != nil {
+		return "" // docker compose has said what is wrong
+	}
+	known := strings.Fields(out)
+	for _, s := range services {
+		if !slices.Contains(known, s) {
+			return s
+		}
+	}
+	return ""
+}
+
+// explainRebuild says what became of the containers when docker compose failed.
+func explainRebuild(out io.Writer, before, after inventory.Project, services []string) {
+	var kept []string
+	for _, s := range services {
+		if ids := runningIDs(before, s); len(ids) > 0 && slices.Equal(ids, runningIDs(after, s)) {
+			kept = append(kept, s)
+		}
+	}
+	fmt.Fprintln(out, "\n✗ 作り直せませんでした。")
+	if len(kept) > 0 {
+		fmt.Fprintf(out, "  %s は、前のコンテナのまま動いています。\n", strings.Join(kept, ", "))
+	}
+	fmt.Fprintln(out, "  ビルドの失敗なら、merry builds -failed で失敗した行と出力を見られます。")
+}
+
+func runningIDs(p inventory.Project, service string) []string {
+	var ids []string
+	for _, c := range p.Containers() {
+		if c.Service == service && c.State == "running" {
+			ids = append(ids, c.ID)
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 func rebuildArgs(args []string) (files, services []string, fresh bool, err error) {
@@ -74,16 +124,16 @@ func rebuildArgs(args []string) (files, services []string, fresh bool, err error
 	return files, services, fresh, nil
 }
 
-// scale counts the containers of the services in this folder, so that all of
-// them come back. Without the board, compose uses the number in the file.
-func (a *app) scale(ctx context.Context, place envs.Place) map[string]int {
+// running reads the project of this folder: how many containers must come back,
+// and which. It is empty without the board; compose then uses the number in the file.
+func (a *app) running(ctx context.Context, place envs.Place) inventory.Project {
 	d, ok := a.identify(ctx, place)
 	if !ok {
-		return nil
+		return inventory.Project{}
 	}
 	p, err := a.board.Project(ctx, d.name)
 	if err != nil {
-		return nil // nothing was started yet
+		return inventory.Project{} // nothing was started yet
 	}
-	return host.Scale(p)
+	return p
 }

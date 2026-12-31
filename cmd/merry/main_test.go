@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tricknotes/merry-desktop/internal/builds"
 	"github.com/tricknotes/merry-desktop/internal/inventory"
 )
 
@@ -74,6 +75,33 @@ func TestRebuildArgs(t *testing.T) {
 	for _, bad := range [][]string{nil, {"-f", "a.yml"}, {"--build", "api"}, {"api", "-f"}} {
 		if _, _, _, err := rebuildArgs(bad); err == nil {
 			t.Errorf("%q was accepted", bad)
+		}
+	}
+}
+
+func TestFindBuild(t *testing.T) {
+	list := []builds.Build{{Ref: "4abc", Status: builds.Completed}, {Ref: "x2", Status: builds.Failed}, {Ref: "x3", Status: builds.Failed}}
+	for ref, want := range map[string]int{"": 1, "1": 0, "3": 2, "4": 0, "4abc": 0, "x3": 2, "9": -1, "0": -1} {
+		if got := findBuild(list, ref); got != want {
+			t.Errorf("findBuild(%q) = %d, want %d", ref, got, want)
+		}
+	}
+}
+
+func TestExplainRebuild(t *testing.T) {
+	project := func(id, state string) inventory.Project {
+		return inventory.Project{Services: []inventory.Service{{Name: "api", Containers: []inventory.Container{{ID: id, Service: "api", State: state}}}}}
+	}
+	for _, tc := range []struct {
+		after inventory.Project
+		kept  bool
+	}{
+		{project("a", "running"), true}, {project("a", "exited"), false}, {project("b", "running"), false}, {inventory.Project{}, false},
+	} {
+		var out bytes.Buffer
+		explainRebuild(&out, project("a", "running"), tc.after, []string{"api"})
+		if got := strings.Contains(out.String(), "api は、前のコンテナのまま動いています"); got != tc.kept {
+			t.Errorf("after %+v:\n%s", tc.after, out.String())
 		}
 	}
 }
