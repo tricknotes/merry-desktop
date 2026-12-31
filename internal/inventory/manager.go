@@ -397,7 +397,31 @@ func fetch(ctx context.Context, c *dockerapi.Client) (Raw, error) {
 		mu.Unlock()
 		return nil
 	})
+	for i := range raw.Containers {
+		if d, ok := raw.Details[raw.Containers[i].ID]; ok {
+			raw.Containers[i] = settled(raw.Containers[i], d)
+		}
+	}
 	return raw, err
+}
+
+// settled takes the state from the details if the list says another one. The
+// list of Docker Engine 28 still has the old state right after a container was
+// stopped.
+func settled(rc dockerapi.Container, d dockerapi.ContainerDetail) dockerapi.Container {
+	if d.State.Status == "" || d.State.Status == rc.State {
+		return rc
+	}
+	rc.State, rc.Status = d.State.Status, ""
+	if h := d.State.Health; h != nil && rc.State == "running" {
+		switch h.Status { // as the list writes it
+		case "starting":
+			rc.Status = "(health: starting)"
+		case "unhealthy":
+			rc.Status = "(unhealthy)"
+		}
+	}
+	return rc
 }
 
 // Cleanup measures sizes and plans what could be removed. It can take long

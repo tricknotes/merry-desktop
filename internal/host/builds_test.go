@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ func TestEngineBuilds(t *testing.T) {
 		"Dockerfile":  "FROM alpine:3.22\n",
 		"compose.yml": "services:\n  app: {build: ., command: sleep 600, init: true}\n",
 	})
-	e.compose("up", "-d")
+	e.compose("up", "-d", "--build")
 	e.write("Dockerfile", "FROM alpine:3.22\nRUN echo looking && sleep 0.3 && exit 3\n")
 	if err := e.starter.Rebuild(ctx, e.load(), "app", false); err == nil {
 		t.Fatal("the build did not fail")
@@ -25,8 +26,13 @@ func TestEngineBuilds(t *testing.T) {
 	if err == builds.ErrNoHistory {
 		t.Skip(err)
 	}
-	if err != nil || len(list) < 2 || list[0].Status != builds.Failed || list[1].Status != builds.Completed || list[0].Service != "app" {
+	if err != nil || len(list) < 2 || list[0].Status != builds.Failed || list[1].Status != builds.Completed {
 		t.Fatalf("%+v, %v", list, err)
+	}
+	// Compose 2.38 does not tell BuildKit the service. The name, which is that
+	// of the folder, is shown then.
+	if list[0].Service != "app" && (list[0].Service != "" || list[0].Name != filepath.Base(e.dir)) {
+		t.Errorf("service %q, name %q", list[0].Service, list[0].Name)
 	}
 	f := list[0].Failure
 	if f == nil || f.Line != 2 || !slices.Contains(f.Logs, "looking") {
